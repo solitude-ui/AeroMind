@@ -108,7 +108,7 @@ def check_supabase():
 
 if __name__ == "__main__":
     load_dotenv()
-    #list_gemini_models()
+    list_gemini_models()
     check_gemini()
 
     #check_amadeus()
