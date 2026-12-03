@@ -1,25 +1,33 @@
-#for an agentic ai.
-#state-->A state is simply the current condition or progress of your agent while completing a task.
-#TypeDict--->In agent frameworks like LangGraph, TypedDict defines the schema of an agent's shared state as a typed dictionary with fixed keys and value types.
 
-from typing import TypedDict,List,Dict,Any,Optional
+# state --> A state is simply the current condition or progress of your
+# agent while completing a task.
+
+# TypedDict --> In agent frameworks like LangGraph, TypedDict defines
+# the schema of an agent's shared state as a typed dictionary with
+# fixed keys and value types.
+
+from typing import TypedDict, Dict, Any, Optional
+from langgraph.graph import MessagesState
 
 
-class Message(TypedDict):
-    role: str
-    content: str
-    tool_name: Optional[str]
-    tool_args: Optional[Dict[str, Any]]
+# ---------------------------------------------------------
+# 1. Message structure
+# ---------------------------------------------------------
 
-# message = {
-#     "role": "user",
-#     "content": "Find flights from Delhi to Mumbai",
-#     "tool_name": None,
-#     "tool_args": None
-# }
+# Earlier, we created a custom Message TypedDict.
+# Now we use LangGraph's MessagesState, which manages messages
+# using LangChain message objects such as:
+# HumanMessage, AIMessage and ToolMessage.
+#
+# This is required for LangGraph's ToolNode and tools_condition
+# to work correctly.
 
-#TypeDict for Flight Details
-class FlightDetails(TypedDict,total=False):
+
+# ---------------------------------------------------------
+# 2. TypedDict for Flight Details
+# ---------------------------------------------------------
+
+class FlightDetails(TypedDict, total=False):
     origin: str
     destination: str
     departure_date: str
@@ -28,39 +36,41 @@ class FlightDetails(TypedDict,total=False):
     travel_class: Optional[str]
 
 
+# ---------------------------------------------------------
+# 3. TypedDict for Tool Call
+# ---------------------------------------------------------
+
 class ToolCall(TypedDict):
     name: str
     args: Dict[str, Any]
 
-#typeDict for Conversation Details
-##Main LangGraph state
-class ConversationState(TypedDict):
-    messages: List[Message] #-->stores conv history
-    current_intent: Optional[str]#--->Search, booking, status, etc.
-    flight_details: FlightDetails#--->	Stores user flight requirements
-    tool_results: Dict[str, Any]#--->Stores responses from external tools
-    pending_tool: Optional[str]#---->	Tool waiting to be executed
-    booking_status: Optional[str]#--->Current booking progress
-    error: Optional[str]#--->Stores errors if something fails
-    tool_call: Optional[ToolCall]#-->enable tool call
 
-# 4. Helper function
-def add_message(
-    state: ConversationState,
-    role: str,
-    content: str,
-    tool_name: Optional[str] = None,
-    tool_args: Optional[Dict[str, Any]] = None
-) -> ConversationState:
+# ---------------------------------------------------------
+# 4. Main LangGraph State
+# ---------------------------------------------------------
 
-    new_message: Message = {
-        "role": role,
-        "content": content,
-        "tool_name": tool_name,
-        "tool_args": tool_args
-    }
+# MessagesState already provides the messages field.
+# It also manages message updates using an internal reducer.
+#
+# We extend it with our custom agent-related fields.
 
-    return {
-        **state,
-        "messages": state["messages"] + [new_message]
-    }
+class ConversationState(MessagesState):
+    current_intent: Optional[str]
+    flight_details: FlightDetails
+    tool_results: Dict[str, Any]
+    pending_tool: Optional[str]
+    booking_status: Optional[str]
+    error: Optional[str]
+    tool_call: Optional[ToolCall]
+
+
+# ---------------------------------------------------------
+# 5. Helper function to add a message
+# ---------------------------------------------------------
+
+# Messages are now LangChain message objects.
+# LangGraph automatically combines new messages with
+# the existing conversation history.
+
+# Therefore, we no longer need the old add_message()
+# function that manually appended dictionary messages.

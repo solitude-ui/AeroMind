@@ -1,38 +1,40 @@
-from app.agent.state import ConversationState, add_message
 
-state: ConversationState = {
-    "messages": [],
-    "current_intent": None,
-    "flight_details": {},
-    "tool_results": {},
-    "pending_tool": None,
-    "booking_status": None,
-    "error": None
-}
+from langchain_core.tools import tool
 
-# Add user message
-state = add_message(
-    state,
-    "user",
-    "Find flights from Delhi to Mumbai"
-)
 
-# Add assistant message
-state = add_message(
-    state,
-    "assistant",
-    "Sure! What date would you like to travel?"
-)
+@tool
+def search_flights(origin: str, destination: str, departure_date: str):
+    """Search for available flights between two cities."""
+    return {
+        "origin": origin,
+        "destination": destination,
+        "departure_date": departure_date,
+        "status": "Flight search tool connected"
+    }
 
-print(state)
 
-#Check the tool contracts
-from app.agent.tool_contracts import (
+@tool
+def predict_delay(flight_number: str):
+    """Predict the possible delay for a flight."""
+    return {
+        "flight_number": flight_number,
+        "status": "Delay prediction tool connected"
+    }
+
+
+@tool
+def book_flight(flight_number: str, passenger_name: str):
+    """Book a selected flight for a passenger."""
+    return {
+        "flight_number": flight_number,
+        "passenger_name": passenger_name,
+        "status": "Booking tool connected"
+    }
+
+
+# Register all tools for LangGraph
+tools = [
     search_flights,
     predict_delay,
     book_flight
-)
-
-print(search_flights.__annotations__)
-print(predict_delay.__annotations__)
-print(book_flight.__annotations__)
+]

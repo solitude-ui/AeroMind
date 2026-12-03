@@ -1,5 +1,8 @@
 #first ensure
 #pip install google-genai langgraph python-dotenv requests instlled in backend
+#pip install langchain langchain-core langchain-google-genai-->
+#--->use ChatGoogleGenerativeAI for the LangGraph tool-calling workflow. 
+#--->It allows Gemini to generate structured tool calls that LangGraph's ToolNode can execute.
 
 #This program act as bridge between Python application and Google's Gemini model.
 
@@ -14,7 +17,7 @@ from google.genai import types
 load_dotenv()
 
 API_KEY = os.getenv("GEMINI_API_KEY")
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 
 if not API_KEY:
     raise ValueError("GEMINI_API_KEY is missing from .env")
