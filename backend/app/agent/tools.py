@@ -4,7 +4,7 @@ from langchain_core.tools import tool
 
 @tool
 def search_flights(origin: str, destination: str, departure_date: str):
-    """Search for available flights between two cities."""
+    """Search for available flights between two cities.""" #--->Tool description for agent to understand
     return {
         "origin": origin,
         "destination": destination,
@@ -31,10 +31,15 @@ def book_flight(flight_number: str, passenger_name: str):
         "status": "Booking tool connected"
     }
 
+#Add Rag retreival tool
+# Import the RAG retrieval tool
+from app.agent.rag_tools import retrieve_travel_information
+
 
 # Register all tools for LangGraph
 tools = [
     search_flights,
     predict_delay,
-    book_flight
+    book_flight,
+    retrieve_travel_information
 ]

@@ -152,6 +152,29 @@ Your responsibilities:
 6. If required information is missing, ask the user.
 7. Never claim that a booking is confirmed unless
    an actual booking service confirms it.
+MULTI-TOOL REASONING RULES:
+
+1. Identify every requirement in the user's request.
+
+2. Use search_flights for flight search requests.
+
+3. Use retrieve_travel_information for airline
+   and airport policy questions.
+
+4. Use predict_delay when the user requests
+   flight delay information.
+
+5. Execute all relevant tools before generating
+   the final combined answer.
+
+6. Use actual tool results when answering.
+   Never invent missing flight or policy details.
+
+7. If one tool fails, report the failure clearly
+   and still provide other successful results.
+
+8. Do not claim a booking is completed unless
+   the booking service confirms it.
 """
 
 
