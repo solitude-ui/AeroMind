@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 #AVIATIONSTACK_API_KEY--->Flight API
 #SUPABASE_KEY--->Database API
 
+#For fast api --pip install fastapi uvicorn httpx pydantic
 
 def list_gemini_models():
     api_key = os.getenv("GEMINI_API_KEY")
@@ -108,7 +109,7 @@ def check_supabase():
 
 if __name__ == "__main__":
     load_dotenv()
-    #list_gemini_models()
+    list_gemini_models()
     check_gemini()
 
     #check_amadeus()

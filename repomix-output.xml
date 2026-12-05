@@ -1,0 +1,5748 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+backend/
+  app/
+    agent/
+      __init__.py
+      agent.py
+      gemini_client.py
+      graph.py
+      state.py
+      tool_contracts.py
+      tools.py
+    api/
+      check script.py
+    flight_services/
+      amadeus.py
+      aviationstack.py
+      booking.py
+    prediction/
+      predictor.py
+    rag/
+      pipeline.py
+    __init__.py
+    main.py
+  __init__.py
+datasets/
+  .gitkeep
+docs/
+  .gitkeep
+documents/
+  .gitkeep
+frontend/
+  src/
+    chatbot/
+      AssistantPanel.tsx
+      MarkdownRenderer.tsx
+    components/
+      AssistantPanel.tsx
+      BookingModal.tsx
+      ComparePanel.tsx
+      DateStrip.tsx
+      ErrorBoundary.tsx
+      FlightCard.tsx
+      FlightDetailsPanel.tsx
+      FlightStatusView.tsx
+      MarkdownRenderer.tsx
+      MyTicketsView.tsx
+      SearchCard.tsx
+      Sidebar.tsx
+      ToastContainer.tsx
+    pages/
+      BookingsPage.tsx
+      FlightStatusPage.tsx
+      MyTicketsPage.tsx
+    services/
+      api.ts
+    types/
+      index.ts
+    App.tsx
+    index.css
+    main.tsx
+    vite-env.d.ts
+  index.html
+  package.json
+  postcss.config.js
+  README.md
+  tailwind.config.js
+  tsconfig.app.json
+  tsconfig.app.tsbuildinfo
+  tsconfig.json
+  tsconfig.node.json
+  tsconfig.node.tsbuildinfo
+  vite.config.ts
+notebooks/
+  .gitkeep
+tests/
+  .gitkeep
+  test_gemini_connection.py
+  test_gemini.py
+  test_graph.py
+  test_memory.py
+  test_multistep.py
+  test_state.py
+.gitignore
+LICENSE
+README.md
+requirements.txt
+test_api.py
+test_check.py
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="tests/test_gemini_connection.py">
+# To run:
+# python -m pytest tests/test_gemini_connection.py -v -s
+
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+
+# Verify backend package exists
+if not (BACKEND_PATH / "app" / "__init__.py").exists():
+    raise FileNotFoundError(
+        "Cannot find backend/app/__init__.py"
+    )
+
+
+# Import Gemini model
+from app.agent.graph import llm
+
+
+# ==========================================
+# TEST GEMINI API CONNECTION
+# ==========================================
+
+def test_gemini_connection():
+
+    # Send a simple message directly to Gemini.
+    response = llm.invoke("Reply with only: Gemini connection successful")
+
+    # Print Gemini response.
+    print("\nGEMINI RESPONSE:")
+    print(response.content)
+
+    # Verify that Gemini returned a response.
+    assert response.content
+</file>
+
+<file path="tests/test_memory.py">
+# To run:
+# python -m pytest tests/test_memory.py -v -s
+
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+
+# verify path present
+if not (BACKEND_PATH / "app" / "__init__.py").exists():
+    raise FileNotFoundError(
+        "Cannot find backend/app/__init__.py – make sure the package exists."
+    )
+
+
+# ==========================================
+# HOW THIS TEST WORKS
+# ==========================================
+
+# We are testing conversation memory in LangGraph.
+#
+# The same thread_id is used for both messages.
+# This allows LangGraph to identify that both messages
+# belong to the same conversation.
+#
+# Expected workflow:
+#
+# First Message:
+# "I want to find flights from Delhi to Mumbai."
+#                   |
+#                   v
+#             AeroMind Agent
+#                   |
+#                   v
+#          Stores conversation state
+#
+# Second Message:
+# "I want to travel on December 15."
+#                   |
+#                   v
+#             AeroMind Agent
+#                   |
+#                   v
+#       Retrieves previous conversation
+#                   |
+#                   v
+#       Understands the travel context
+#                   |
+#                   v
+#             Generates response
+#
+# Finally, we print the complete conversation history.
+
+
+# Import HumanMessage to represent user messages
+# in LangChain's message format.
+from langchain_core.messages import HumanMessage
+
+# Import our compiled LangGraph workflow.
+from app.agent.graph import agent_graph
+
+
+# ==========================================
+# 1. CONFIGURE CONVERSATION MEMORY
+# ==========================================
+
+# thread_id uniquely identifies a conversation.
+#
+# Same thread_id = Same conversation.
+# Different thread_id = Different conversation.
+#
+# LangGraph uses this ID to retrieve the previous
+# conversation checkpoint from MemorySaver.
+
+config = {
+    "configurable": {
+        "thread_id": "aeromind_test_user_001"
+    }
+}
+
+
+# ==========================================
+# 2. TEST CONVERSATION MEMORY
+# ==========================================
+
+# Pytest executes this function because its name
+# starts with "test_".
+#
+# Both graph invocations must be inside this function.
+# This ensures pytest collects and runs the test.
+
+def test_conversation_memory():
+
+    # ==========================================
+    # 3. FIRST USER MESSAGE
+    # ==========================================
+
+    # The user starts a new conversation.
+    #
+    # We provide the initial state containing:
+    # - messages: User conversation history.
+    # - current_intent: Currently identified intent.
+    # - flight_details: Collected flight information.
+    # - tool_results: Results returned by tools.
+    # - pending_tool: Tool waiting for execution.
+    # - booking_status: Current booking status.
+    # - error: Stores errors if any occur.
+    #
+    # This initializes our conversation state.
+
+    response1 = agent_graph.invoke(
+        {
+            "messages": [
+                HumanMessage(
+                    content="I want to find flights from Delhi to Mumbai."
+                )
+            ],
+            "current_intent": None,
+            "flight_details": {},
+            "tool_results": {},
+            "pending_tool": None,
+            "booking_status": None,
+            "error": None
+        },
+        config=config
+    )
+
+    # Print the latest response generated by our agent.
+    #
+    # [-1] selects the last message in the conversation.
+    # .content extracts its actual text.
+
+    print("\nFIRST RESPONSE:")
+    print(response1["messages"][-1].content)
+
+
+    # ==========================================
+    # 4. SECOND USER MESSAGE
+    # ==========================================
+
+    # The user provides additional travel information.
+    #
+    # Notice that we use the SAME thread_id.
+    #
+    # We only pass the new message here.
+    # We don't manually pass the previous conversation.
+    #
+    # LangGraph retrieves the previous checkpoint
+    # and combines it with the new message.
+    #
+    # This allows Gemini to understand that December 15
+    # refers to the earlier Delhi-to-Mumbai flight request.
+
+    response2 = agent_graph.invoke(
+        {
+            "messages": [
+                HumanMessage(
+                    content="I want to travel on December 15."
+                )
+            ]
+        },
+        config=config
+    )
+
+    # Print the latest response generated after
+    # processing the second user message.
+
+    print("\nSECOND RESPONSE:")
+    print(response2["messages"][-1].content)
+
+
+    # ==========================================
+    # 5. VERIFY CONVERSATION MEMORY
+    # ==========================================
+
+    # Check whether the conversation contains
+    # both user messages.
+    #
+    # This verifies that the second invocation
+    # retrieved the previous conversation history.
+
+    user_messages = [
+        message.content
+        for message in response2["messages"]
+        if isinstance(message, HumanMessage)
+    ]
+
+    assert (
+        "I want to find flights from Delhi to Mumbai."
+        in user_messages
+    ), "First user message was not retained in memory."
+
+    assert (
+        "I want to travel on December 15."
+        in user_messages
+    ), "Second user message was not found in conversation history."
+
+
+    # ==========================================
+    # 6. DISPLAY COMPLETE CONVERSATION HISTORY
+    # ==========================================
+
+    # Print all messages stored in the conversation state.
+    #
+    # This includes:
+    # - First user message.
+    # - Assistant responses.
+    # - Tool calls and tool results, if any.
+    # - Second user message.
+    #
+    # message.type identifies the message type.
+    # message.content contains its actual content.
+
+    print("\nCONVERSATION HISTORY:")
+
+    for message in response2["messages"]:
+
+        print(message.type, ":", message.content)
+
+    # If all assertions pass, the test succeeds.
+    print("\nConversation memory test passed!")
+</file>
+
+<file path="tests/test_multistep.py">
+#to run--python -m pytest tests/test_multistep.py -v -s
+import sys
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+#add path 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+#verify path present
+if not (BACKEND_PATH / "app" / "__init__.py").exists():
+    raise FileNotFoundError(
+        "Cannot find backend/app/__init__.py – make sure the package exists."
+    )
+
+
+#import Libraries
+from langchain_core.messages import HumanMessage
+
+from app.agent.graph import agent_graph
+
+
+config = {
+    "configurable": {
+        "thread_id": "multistep_test_001"
+    }
+}
+
+result = agent_graph.invoke(
+    {
+        "messages": [
+            HumanMessage(
+                content=(
+                    "Find flights from Delhi to Mumbai "
+                    "on 2026-12-15 and also tell me "
+                    "the baggage allowance."
+                )
+            )
+        ],
+        "current_intent": None,
+        "flight_details": {},
+        "tool_results": {},
+        "pending_tool": None,
+        "booking_status": None,
+        "error": None
+    },
+    config=config
+)
+
+
+print("\nFINAL ANSWER:")
+
+print(result["messages"][-1].content)
+
+
+print("\nEXECUTION HISTORY:")
+
+for message in result["messages"]:
+    print("\nTYPE:", message.type)
+    print("CONTENT:", message.content)
+
+    if hasattr(message, "tool_calls"):
+        if message.tool_calls:
+            print("TOOL CALLS:", message.tool_calls)
+</file>
+
+<file path="test_api.py">
+import os, requests\napi_key = os.getenv('AVIATIONSTACK_API_KEY')\nprint('API Key:', api_key)\nif api_key:\n    url = 'https://api.aviationstack.com/v1/flights'\n    params = {'access_key': api_key, 'flight_iata': 'BA178'}\n    try:\n        response = requests.get(url, params=params, timeout=10)\n        print('Status:', response.status_code)\n        print('Response:', response.text[:500])\n    except Exception as e:\n        print('Error:', e)
+</file>
+
+<file path="test_check.py">
+import os, requests
+from dotenv import load_dotenv
+load_dotenv('backend/app/api/.env')
+api_key = os.getenv('AVIATIONSTACK_API_KEY')
+print('API Key:', api_key)
+url = 'http://api.aviationstack.com/v1/flights'
+params = {'access_key': api_key, 'limit': 1}
+r = requests.get(url, params=params, timeout=10)
+print('Status code:', r.status_code)
+print('Response text:', r.text[:300])
+</file>
+
+<file path="backend/app/agent/__init__.py">
+
+</file>
+
+<file path="backend/app/agent/agent.py">
+
+</file>
+
+<file path="backend/app/agent/gemini_client.py">
+#first ensure
+#pip install google-genai langgraph python-dotenv requests instlled in backend
+#pip install langchain langchain-core langchain-google-genai-->
+#--->use ChatGoogleGenerativeAI for the LangGraph tool-calling workflow. 
+#--->It allows Gemini to generate structured tool calls that LangGraph's ToolNode can execute.
+
+#This program act as bridge between Python application and Google's Gemini model.
+
+
+# backend/app/agent/gemini_client.py
+
+import os
+from dotenv import load_dotenv
+from google import genai
+from google.genai import types
+
+load_dotenv()
+
+API_KEY = os.getenv("GEMINI_API_KEY")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+
+if not API_KEY:
+    raise ValueError("GEMINI_API_KEY is missing from .env")
+
+#Creates a connection to Gemini using your API key.
+client = genai.Client(api_key=API_KEY)
+
+#Tells Gemini which tools are available and what arguments each tool expects.
+def get_gemini_tool_schema(name, description, parameters):
+    """
+    Creates a function declaration that Gemini can understand.
+    """
+
+    return types.FunctionDeclaration(
+        name=name,
+        description=description,
+        parameters_json_schema=parameters
+    )
+
+#Sends the conversation to Gemini and checks its response.
+def call_gemini(messages, functions=None):
+    """
+    Sends conversation history to Gemini.
+
+    Returns either a normal text response
+    or a requested function call.
+    """
+
+    contents = []
+
+    for message in messages:
+        role = message["role"]
+
+        # Gemini uses 'model' instead of 'assistant'
+        if role == "assistant":
+            role = "model"
+
+        contents.append(
+            types.Content(
+                role=role,
+                parts=[
+                    types.Part.from_text(
+                        text=message["content"]
+                    )
+                ]
+            )
+        )
+
+    tools = []
+
+    if functions:
+        tools = [
+            types.Tool(function_declarations=functions)
+        ]
+
+    response = client.models.generate_content(
+        model=MODEL,
+        contents=contents,
+        config=types.GenerateContentConfig(
+            tools=tools if tools else None,
+            system_instruction=(
+                "You are AeroMind, an intelligent flight "
+                "booking assistant. Use available tools when "
+                "the user needs external travel information. "
+                "Do not invent flight information."
+            ),
+            automatic_function_calling=(
+                types.AutomaticFunctionCallingConfig(
+                    disable=True
+                )
+            )
+        )
+    )
+
+    function_calls = response.function_calls or []
+
+    if function_calls:
+        function_call = function_calls[0]
+
+        return {
+            "type": "tool_call",
+            "name": function_call.name,
+            "args": dict(function_call.args)
+        }
+
+    return {
+        "type": "text",
+        "content": response.text or "I couldn't generate a response."
+    }
+</file>
+
+<file path="backend/app/agent/tool_contracts.py">
+#A tool contract in agentic AI is the strict agreement between an AI model and an external tool on how to call it and what it returns.
+#Also Define available tools
+
+#Tools:
+# retrieve_travel_information--->Retrieve travel policies using RAG
+# search_flights---->Find available flights
+# get_flight_status---->Check flight status
+# predict_delay--->Predict possible delays
+# book_flight---->Book a selected flight
+# cancel_booking--->Cancel an existing booking
+
+
+from typing import TypedDict, List, Dict, Any, Optional
+
+
+# =================================
+# 1. RAG / TRAVEL INFORMATION
+# =================================
+
+class RetrieveRequest(TypedDict):
+    query: str
+    filters: Dict[str, str]
+
+
+class RetrieveResponse(TypedDict):
+    chunks: List[Dict[str, Any]]
+    citations: List[Dict[str, str]]
+
+
+def retrieve_travel_information(
+    request: RetrieveRequest
+) -> RetrieveResponse:
+    ...
+
+
+# =================================
+# 2. FLIGHT SEARCH
+# =================================
+
+class SearchFlightsRequest(TypedDict):
+    origin: str
+    destination: str
+    departure_date: str
+    passengers: int
+
+
+class SearchFlightsResponse(TypedDict):
+    offers: List[Dict[str, Any]]
+
+
+def search_flights(
+    request: SearchFlightsRequest
+) -> SearchFlightsResponse:
+    ...
+
+
+# =================================
+# 3. FLIGHT STATUS
+# =================================
+
+class FlightStatusRequest(TypedDict):
+    flight_number: str
+    flight_date: str
+
+
+class FlightStatusResponse(TypedDict):
+    status: str
+    departure_time: Optional[str]
+    arrival_time: Optional[str]
+    delay_minutes: Optional[int]
+
+
+def get_flight_status(
+    request: FlightStatusRequest
+) -> FlightStatusResponse:
+    ...
+
+
+# =================================
+# 4. DELAY PREDICTION
+# =================================
+
+class DelayPredictionRequest(TypedDict):
+    flight_number: str
+    departure_date: str
+    origin: str
+    destination: str
+
+
+class DelayPredictionResponse(TypedDict):
+    delay_probability: float
+    predicted_delay_minutes: int
+    risk_level: str
+
+
+def predict_delay(
+    request: DelayPredictionRequest
+) -> DelayPredictionResponse:
+    ...
+
+
+# =================================
+# 5. FLIGHT BOOKING
+# =================================
+
+class BookingRequest(TypedDict):
+    offer_id: str
+    passenger_details: List[Dict[str, Any]]
+    contact_email: str
+    confirmation: bool
+
+
+class BookingResponse(TypedDict):
+    booking_id: Optional[str]
+    status: str
+    message: str
+
+
+def book_flight(
+    request: BookingRequest
+) -> BookingResponse:
+    ...
+
+
+# =================================
+# 6. CANCEL BOOKING
+# =================================
+
+class CancelBookingRequest(TypedDict):
+    booking_id: str
+    confirmation: bool
+
+
+class CancelBookingResponse(TypedDict):
+    status: str
+    message: str
+
+
+def cancel_booking(
+    request: CancelBookingRequest
+) -> CancelBookingResponse:
+    ...
+</file>
+
+<file path="backend/app/flight_services/amadeus.py">
+
+</file>
+
+<file path="backend/app/flight_services/aviationstack.py">
+import os
+import requests
+from dotenv import load_dotenv
+
+load_dotenv()
+
+AVIATIONSTACK_API_KEY = os.getenv("AVIATIONSTACK_API_KEY")
+BASE_URL = "http://api.aviationstack.com/v1"
+
+def fetch_flight_status(flight_iata: str):
+    """
+    Fetch real-time flight status from AviationStack API by flight_iata (e.g. 'BA178').
+    """
+    if not AVIATIONSTACK_API_KEY:
+        return {"error": "AVIATIONSTACK_API_KEY missing from environment"}
+    
+    # Strip spaces in flight number (e.g. "BA 178" -> "BA178")
+    clean_iata = flight_iata.replace(" ", "").upper()
+    
+    params = {
+        "access_key": AVIATIONSTACK_API_KEY,
+        "flight_iata": clean_iata
+    }
+    
+    try:
+        response = requests.get(f"{BASE_URL}/flights", params=params, timeout=10)
+        data = response.json()
+        if "error" in data:
+            return {"error": data["error"].get("info", "Error from AviationStack API")}
+        return data
+    except Exception as e:
+        return {"error": str(e)}
+</file>
+
+<file path="backend/app/flight_services/booking.py">
+
+</file>
+
+<file path="backend/app/prediction/predictor.py">
+
+</file>
+
+<file path="backend/app/rag/pipeline.py">
+
+</file>
+
+<file path="backend/app/__init__.py">
+
+</file>
+
+<file path="backend/app/main.py">
+from fastapi import FastAPI\nfrom fastapi.middleware.cors import CORSMiddleware\nfrom flight_services.aviationstack import fetch_flight_status\n\napp = FastAPI()\n\n# Allow frontend origin\napp.add_middleware(\n    CORSMiddleware,\n    allow_origins=[\
+http://localhost:5173\],\n    allow_methods=[\*\],\n    allow_headers=[\*\],\n)\n\n@app.get(\/api/flights/status\)\nasync def get_flight_status(q: str = \\):\n    if not q:\n        return {\error\: \Query
+required\}\n    return fetch_flight_status(q)
+</file>
+
+<file path="backend/__init__.py">
+
+</file>
+
+<file path="datasets/.gitkeep">
+
+</file>
+
+<file path="docs/.gitkeep">
+
+</file>
+
+<file path="documents/.gitkeep">
+
+</file>
+
+<file path="frontend/src/chatbot/AssistantPanel.tsx">
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Send,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
+  BookOpen,
+  RotateCcw,
+  Wrench,
+} from 'lucide-react';
+import { ChatMessage, Flight, RagSource } from '../types';
+import { MarkdownRenderer } from './MarkdownRenderer';
+
+interface AssistantPanelProps {
+  messages: ChatMessage[];
+  sessionId: string;
+  isLoading: boolean;
+  selectedFlight: Flight | null;
+  focusTrigger: number;
+  onSendMessage: (text: string) => void;
+  onResetSession: () => void;
+}
+
+const SAMPLE_PROMPTS = [
+  'What is the baggage allowance?',
+  'Check delay risk for this route',
+  'Explain refund & cancellation policy',
+];
+
+const SourceCitationBadge: React.FC<{ source: RagSource }> = ({ source }) => {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] text-[11px]">
+      <button
+        type="button"
+        onClick={() => setExpanded((prev) => !prev)}
+        className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left font-medium text-slate-700 transition hover:text-[#0F6B5D]"
+      >
+        <span className="flex items-center gap-1.5 truncate">
+          <BookOpen className="h-3 w-3 shrink-0 text-[#0F6B5D]" />
+          <span className="truncate">{source.title}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-[10px] text-slate-400">
+          <span>{Math.round(source.score * 100)}%</span>
+          {expanded ? (
+            <ChevronUp className="h-3 w-3" />
+          ) : (
+            <ChevronDown className="h-3 w-3" />
+          )}
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="border-t border-slate-200/80 px-2.5 py-2 text-[11px] leading-relaxed text-slate-600">
+          <div className="mb-0.5 font-semibold text-slate-700">{source.section}</div>
+          <p>{source.snippet}</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const AssistantPanel: React.FC<AssistantPanelProps> = ({
+  messages,
+  sessionId,
+  isLoading,
+  selectedFlight,
+  focusTrigger,
+  onSendMessage,
+  onResetSession,
+}) => {
+  const [input, setInput] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (focusTrigger > 0) {
+      inputRef.current?.focus();
+    }
+  }, [focusTrigger]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isLoading]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = input.trim();
+    if (!trimmed || isLoading) return;
+    setInput('');
+    onSendMessage(trimmed);
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Session Header */}
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
+        <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+          <Sparkles className="h-3.5 w-3.5 text-[#0F6B5D]" />
+          <span>
+            Context:{' '}
+            <strong className="font-semibold text-slate-700">
+              {selectedFlight
+                ? `${selectedFlight.flightNumber} (${selectedFlight.departureIata}→${selectedFlight.arrivalIata})`
+                : 'General Travel'}
+            </strong>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span
+            title={`Session ID: ${sessionId}`}
+            className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500"
+          >
+            {sessionId.slice(0, 10)}
+          </span>
+          <button
+            type="button"
+            onClick={onResetSession}
+            title="New chat session"
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Chat Messages */}
+      <div className="thin-scrollbar flex-1 space-y-3 overflow-y-auto p-4">
+        {messages.map((msg) => {
+          const isUser = msg.role === 'user';
+          return (
+            <div
+              key={msg.id}
+              className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
+            >
+              <div
+                className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 ${
+                  isUser
+                    ? 'bg-[#0F6B5D] text-xs leading-relaxed text-white'
+                    : 'border border-slate-200/80 bg-[#F8FAFC] text-slate-800'
+                }`}
+              >
+                {isUser ? (
+                  <p>{msg.content}</p>
+                ) : (
+                  <MarkdownRenderer content={msg.content} />
+                )}
+              </div>
+
+              {/* Agent Tools Used Badges */}
+              {!isUser && msg.toolsUsed && msg.toolsUsed.length > 0 && (
+                <div className="mt-1.5 flex max-w-[90%] flex-wrap gap-1">
+                  {msg.toolsUsed.map((tool) => (
+                    <span
+                      key={tool}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#B8DDD6] bg-[#E6F2F0]/60 px-2 py-0.5 font-mono text-[10px] font-medium text-[#0F6B5D]"
+                    >
+                      <Wrench className="h-2.5 w-2.5" />
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Expandable RAG Source Citation Badges */}
+              {!isUser && msg.sources && msg.sources.length > 0 && (
+                <div className="mt-1.5 w-[90%] space-y-1">
+                  {msg.sources.map((src) => (
+                    <SourceCitationBadge key={src.id} source={src} />
+                  ))}
+                </div>
+              )}
+
+              <span className="mt-1 px-1 text-[10px] text-slate-400">
+                {msg.timestamp}
+              </span>
+            </div>
+          );
+        })}
+
+        {/* Loading Skeleton */}
+        {isLoading && (
+          <div className="max-w-[85%] space-y-2 rounded-2xl border border-slate-200/80 bg-[#F8FAFC] p-3.5">
+            <div className="h-2.5 w-2/3 animate-pulse rounded bg-slate-200" />
+            <div className="h-2.5 w-full animate-pulse rounded bg-slate-200" />
+            <div className="h-2.5 w-4/5 animate-pulse rounded bg-slate-200" />
+          </div>
+        )}
+
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Sample Prompt Chips & Input */}
+      <div className="border-t border-slate-200/80 bg-white p-3">
+        <div className="thin-scrollbar mb-2.5 flex gap-1.5 overflow-x-auto pb-1">
+          {SAMPLE_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={isLoading}
+              onClick={() => onSendMessage(prompt)}
+              className="shrink-0 rounded-full border border-[#B8DDD6] bg-[#E6F2F0]/60 px-2.5 py-1 text-[11px] font-medium text-[#0F6B5D] transition hover:bg-[#E6F2F0] disabled:opacity-50"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <input
+            ref={inputRef}
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about baggage, delays, or refunds..."
+            className="flex-1 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-slate-900 outline-none transition focus:border-[#0F6B5D] focus:bg-white"
+          />
+          <button
+            type="submit"
+            disabled={!input.trim() || isLoading}
+            aria-label="Send message"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F6B5D] text-white transition hover:bg-[#0C574B] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Send className="h-4 w-4" />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/chatbot/MarkdownRenderer.tsx">
+import React from 'react';
+
+interface MarkdownRendererProps {
+  content: string;
+}
+
+function renderInline(text: string): React.ReactNode[] {
+  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+  const parts = text.split(tokenRegex);
+
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*')) {
+      return (
+        <em key={idx} className="italic text-slate-600">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[11px] text-slate-800"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) => {
+  const lines = content.split('\n');
+  const elements: React.ReactNode[] = [];
+  let listItems: string[] = [];
+
+  const flushList = (keyPrefix: number) => {
+    if (listItems.length === 0) return;
+    elements.push(
+      <ul key={`list-${keyPrefix}`} className="my-1.5 list-disc space-y-1 pl-4">
+        {listItems.map((item, i) => (
+          <li key={i} className="text-xs leading-relaxed text-slate-700">
+            {renderInline(item)}
+          </li>
+        ))}
+      </ul>
+    );
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+
+    if (!line) {
+      flushList(idx);
+      return;
+    }
+
+    if (line.startsWith('### ') || line.startsWith('## ')) {
+      flushList(idx);
+      const headingText = line.replace(/^#{2,3}\s+/, '');
+      elements.push(
+        <h4 key={idx} className="mb-1 mt-2 text-xs font-bold text-slate-900 first:mt-0">
+          {renderInline(headingText)}
+        </h4>
+      );
+      return;
+    }
+
+    if (line.startsWith('- ') || line.startsWith('* ')) {
+      listItems.push(line.slice(2));
+      return;
+    }
+
+    flushList(idx);
+    elements.push(
+      <p key={idx} className="text-xs leading-relaxed text-slate-700">
+        {renderInline(line)}
+      </p>
+    );
+  });
+
+  flushList(lines.length);
+
+  return <div className="space-y-1">{elements}</div>;
+};
+</file>
+
+<file path="frontend/src/components/AssistantPanel.tsx">
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Send,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
+  BookOpen,
+  RotateCcw,
+} from 'lucide-react';
+import { ChatMessage, Flight, RagSource } from '../types';
+import { MarkdownRenderer } from './MarkdownRenderer';
+
+interface AssistantPanelProps {
+  messages: ChatMessage[];
+  sessionId: string;
+  isLoading: boolean;
+  selectedFlight: Flight | null;
+  focusTrigger: number;
+  onSendMessage: (text: string) => void;
+  onResetSession: () => void;
+}
+
+const SAMPLE_PROMPTS = [
+  'What is the baggage allowance?',
+  'Check delay risk for this route',
+  'Explain refund & cancellation policy',
+];
+
+const SourceCitationBadge: React.FC<{ source: RagSource }> = ({ source }) => {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] text-[11px]">
+      <button
+        type="button"
+        onClick={() => setExpanded((prev) => !prev)}
+        className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left font-medium text-slate-700 transition hover:text-[#0F6B5D]"
+      >
+        <span className="flex items-center gap-1.5 truncate">
+          <BookOpen className="h-3 w-3 shrink-0 text-[#0F6B5D]" />
+          <span className="truncate">{source.title}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-[10px] text-slate-400">
+          <span>{Math.round(source.score * 100)}%</span>
+          {expanded ? (
+            <ChevronUp className="h-3 w-3" />
+          ) : (
+            <ChevronDown className="h-3 w-3" />
+          )}
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="border-t border-slate-200/80 px-2.5 py-2 text-[11px] leading-relaxed text-slate-600">
+          <div className="mb-0.5 font-semibold text-slate-700">{source.section}</div>
+          <p>{source.snippet}</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const AssistantPanel: React.FC<AssistantPanelProps> = ({
+  messages,
+  sessionId,
+  isLoading,
+  selectedFlight,
+  focusTrigger,
+  onSendMessage,
+  onResetSession,
+}) => {
+  const [input, setInput] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (focusTrigger > 0) {
+      inputRef.current?.focus();
+    }
+  }, [focusTrigger]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isLoading]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = input.trim();
+    if (!trimmed || isLoading) return;
+    setInput('');
+    onSendMessage(trimmed);
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Session Header */}
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
+        <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+          <Sparkles className="h-3.5 w-3.5 text-[#0F6B5D]" />
+          <span>
+            Context:{' '}
+            <strong className="font-semibold text-slate-700">
+              {selectedFlight
+                ? `${selectedFlight.flightNumber} (${selectedFlight.departureIata}→${selectedFlight.arrivalIata})`
+                : 'General Travel'}
+            </strong>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span
+            title={`Session ID: ${sessionId}`}
+            className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500"
+          >
+            {sessionId.slice(0, 10)}
+          </span>
+          <button
+            type="button"
+            onClick={onResetSession}
+            title="New chat session"
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Chat Messages */}
+      <div className="thin-scrollbar flex-1 space-y-3 overflow-y-auto p-4">
+        {messages.map((msg) => {
+          const isUser = msg.role === 'user';
+          return (
+            <div
+              key={msg.id}
+              className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
+            >
+              <div
+                className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 ${
+                  isUser
+                    ? 'bg-[#0F6B5D] text-xs leading-relaxed text-white'
+                    : 'border border-slate-200/80 bg-[#F8FAFC] text-slate-800'
+                }`}
+              >
+                {isUser ? (
+                  <p>{msg.content}</p>
+                ) : (
+                  <MarkdownRenderer content={msg.content} />
+                )}
+              </div>
+
+              {/* Expandable RAG Source Citation Badges */}
+              {!isUser && msg.sources && msg.sources.length > 0 && (
+                <div className="mt-1.5 w-[90%] space-y-1">
+                  {msg.sources.map((src) => (
+                    <SourceCitationBadge key={src.id} source={src} />
+                  ))}
+                </div>
+              )}
+
+              <span className="mt-1 px-1 text-[10px] text-slate-400">
+                {msg.timestamp}
+              </span>
+            </div>
+          );
+        })}
+
+        {/* Loading Skeleton */}
+        {isLoading && (
+          <div className="max-w-[85%] space-y-2 rounded-2xl border border-slate-200/80 bg-[#F8FAFC] p-3.5">
+            <div className="h-2.5 w-2/3 animate-pulse rounded bg-slate-200" />
+            <div className="h-2.5 w-full animate-pulse rounded bg-slate-200" />
+            <div className="h-2.5 w-4/5 animate-pulse rounded bg-slate-200" />
+          </div>
+        )}
+
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Sample Prompt Chips & Input */}
+      <div className="border-t border-slate-200/80 bg-white p-3">
+        <div className="thin-scrollbar mb-2.5 flex gap-1.5 overflow-x-auto pb-1">
+          {SAMPLE_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={isLoading}
+              onClick={() => onSendMessage(prompt)}
+              className="shrink-0 rounded-full border border-[#B8DDD6] bg-[#E6F2F0]/60 px-2.5 py-1 text-[11px] font-medium text-[#0F6B5D] transition hover:bg-[#E6F2F0] disabled:opacity-50"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <input
+            ref={inputRef}
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about baggage, delays, or refunds..."
+            className="flex-1 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-slate-900 outline-none transition focus:border-[#0F6B5D] focus:bg-white"
+          />
+          <button
+            type="submit"
+            disabled={!input.trim() || isLoading}
+            aria-label="Send message"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F6B5D] text-white transition hover:bg-[#0C574B] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Send className="h-4 w-4" />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/components/BookingModal.tsx">
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, FlaskConical, ShieldCheck, X } from 'lucide-react';
+import {
+  BookingRequest,
+  Flight,
+  FlightVerificationResult,
+  TicketBooking,
+} from '../types';
+import { verifyFlightOffer } from '../services/api';
+
+interface BookingModalProps {
+  flight: Flight | null;
+  passengersCount: number;
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirmBooking: (flight: Flight, payload: BookingRequest) => Promise<TicketBooking>;
+}
+
+export const BookingModal: React.FC<BookingModalProps> = ({
+  flight,
+  passengersCount,
+  isOpen,
+  onClose,
+  onConfirmBooking,
+}) => {
+  const [passengerName, setPassengerName] = useState('Alex Mercer');
+  const [passengerEmail, setPassengerEmail] = useState('alex.mercer@example.com');
+  const [passengerPhone, setPassengerPhone] = useState('+1 555-0148');
+  const [seatPreference, setSeatPreference] = useState<'Window' | 'Aisle' | 'Any'>('Window');
+  const [submitting, setSubmitting] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verification, setVerification] = useState<FlightVerificationResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmedTicket, setConfirmedTicket] = useState<TicketBooking | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !flight) {
+      setVerification(null);
+      return;
+    }
+
+    let cancelled = false;
+    setVerifying(true);
+    setError(null);
+    verifyFlightOffer(flight, passengersCount)
+      .then((res) => {
+        if (!cancelled) {
+          setVerification(res);
+          if (!res.available) {
+            setError('This flight offer is no longer available.');
+          }
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : 'Unable to verify current offer price.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setVerifying(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, flight, passengersCount]);
+
+  if (!isOpen || !flight) return null;
+
+  const activeUnitPrice = verification?.verifiedPrice ?? flight.price;
+  const totalPrice = activeUnitPrice * passengersCount;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passengerName.trim() || !passengerEmail.trim()) {
+      setError('Please enter passenger name and email.');
+      return;
+    }
+
+    setError(null);
+    setSubmitting(true);
+    try {
+      const ticket = await onConfirmBooking(flight, {
+        flightId: flight.id,
+        passengerName: passengerName.trim(),
+        passengerEmail: passengerEmail.trim(),
+        passengerPhone: passengerPhone.trim(),
+        seatPreference,
+        passengersCount,
+      });
+      setConfirmedTicket(ticket);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to complete test booking.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleClose = () => {
+    setConfirmedTicket(null);
+    setError(null);
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="booking-modal-title"
+    >
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div className="flex items-center gap-2">
+            <h2 id="booking-modal-title" className="text-base font-bold text-slate-900">
+              {confirmedTicket ? 'Booking Confirmed' : 'Passenger Details'}
+            </h2>
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+              <FlaskConical className="h-3 w-3" />
+              Test Booking
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Close booking modal"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {confirmedTicket ? (
+          <div className="space-y-4 p-5">
+            <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-3.5 text-emerald-800">
+              <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
+              <div>
+                <div className="text-sm font-bold">
+                  Test Booking Reference: {confirmedTicket.bookingRef}
+                </div>
+                <div className="text-xs text-emerald-700">
+                  Saved to My Tickets (simulated reservation — no real charge).
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Flight</span>
+                <span className="font-semibold text-slate-900">
+                  {confirmedTicket.flight.airlineName} · {confirmedTicket.flight.flightNumber}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Route</span>
+                <span className="font-semibold text-slate-900">
+                  {confirmedTicket.flight.departureIata} → {confirmedTicket.flight.arrivalIata}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Passenger</span>
+                <span className="font-semibold text-slate-900">
+                  {confirmedTicket.passengerName} ({confirmedTicket.passengersCount})
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Seat Preference</span>
+                <span className="font-semibold text-slate-900">
+                  {confirmedTicket.seatPreference}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 pt-2">
+                <span className="font-semibold text-slate-700">Total Paid (Test)</span>
+                <span className="font-bold text-[#0F6B5D]">
+                  ${confirmedTicket.totalPrice}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleClose}
+              className="w-full rounded-xl bg-[#0F6B5D] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0C574B]"
+            >
+              Done
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4 p-5">
+            {/* Compact Flight Summary + Offer Verification */}
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-semibold text-slate-900">
+                    {flight.departureIata} → {flight.arrivalIata} · {flight.flightNumber}
+                  </div>
+                  <div className="text-slate-500">
+                    {flight.departureTime} – {flight.arrivalTime} · {flight.cabin}
+                  </div>
+                </div>
+                <div className="text-right font-bold text-[#0F6B5D]">
+                  ${totalPrice}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 border-t border-slate-200/80 pt-2 text-[11px]">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#0F6B5D]" />
+                {verifying ? (
+                  <span className="text-slate-500">
+                    Verifying live price &amp; seat availability...
+                  </span>
+                ) : verification ? (
+                  <span className="text-emerald-700">{verification.message}</span>
+                ) : (
+                  <span className="text-slate-500">Offer check pending</span>
+                )}
+              </div>
+            </div>
+
+            {error && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {error}
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                Full Name (as on passport)
+              </label>
+              <input
+                type="text"
+                required
+                value={passengerName}
+                onChange={(e) => setPassengerName(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#0F6B5D] focus:bg-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={passengerEmail}
+                  onChange={(e) => setPassengerEmail(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#0F6B5D] focus:bg-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Phone
+                </label>
+                <input
+                  type="tel"
+                  value={passengerPhone}
+                  onChange={(e) => setPassengerPhone(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#0F6B5D] focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                Seat Preference
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(['Window', 'Aisle', 'Any'] as const).map((pref) => (
+                  <button
+                    key={pref}
+                    type="button"
+                    onClick={() => setSeatPreference(pref)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                      seatPreference === pref
+                        ? 'border-[#0F6B5D] bg-[#E6F2F0] text-[#0F6B5D]'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {pref}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-400">
+              This is a simulated <strong>Test Booking</strong> requiring explicit confirmation. No real ticket is issued.
+            </p>
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleClose}
+                className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || verifying || verification?.available === false}
+                className="flex-1 rounded-xl bg-[#0F6B5D] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0C574B] disabled:opacity-60"
+              >
+                {submitting ? 'Confirming...' : 'Confirm Test Booking'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/components/ComparePanel.tsx">
+import React from 'react';
+import { Scale, X } from 'lucide-react';
+import { Flight } from '../types';
+
+interface ComparePanelProps {
+  flights: Flight[];
+  onRemove: (flightId: string) => void;
+  onClear: () => void;
+  onSelectFlight: (flight: Flight) => void;
+}
+
+export const ComparePanel: React.FC<ComparePanelProps> = ({
+  flights,
+  onRemove,
+  onClear,
+  onSelectFlight,
+}) => {
+  if (flights.length === 0) return null;
+
+  const lowestPrice = Math.min(...flights.map((f) => f.price));
+  const lowestRisk = Math.min(...flights.map((f) => f.delayRisk.probabilityPct));
+
+  return (
+    <div className="rounded-2xl border border-[#B8DDD6] bg-white p-4 shadow-sm">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Scale className="h-4 w-4 text-[#0F6B5D]" />
+          <h2 className="text-sm font-semibold text-slate-900">
+            Flight Comparison ({flights.length}/3)
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={onClear}
+          className="text-xs font-medium text-slate-500 hover:text-slate-800"
+        >
+          Clear all
+        </button>
+      </div>
+
+      {flights.length < 2 ? (
+        <p className="text-xs text-slate-500">
+          Select at least one more flight using <strong>+ Compare</strong> to view a side-by-side comparison.
+        </p>
+      ) : (
+        <div className="thin-scrollbar overflow-x-auto">
+          <table className="w-full min-w-[460px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-500">
+                <th className="py-2 pr-3 font-medium">Metric</th>
+                {flights.map((f) => (
+                  <th key={f.id} className="px-2 py-2 font-semibold text-slate-900">
+                    <div className="flex items-center justify-between gap-1">
+                      <span>
+                        {f.airlineCode} · {f.flightNumber}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onRemove(f.id)}
+                        aria-label={`Remove ${f.flightNumber} from comparison`}
+                        className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              <tr>
+                <td className="py-2 pr-3 font-medium text-slate-500">Price</td>
+                {flights.map((f) => (
+                  <td key={f.id} className="px-2 py-2 font-bold text-slate-900">
+                    ${f.price}
+                    {f.price === lowestPrice && (
+                      <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                        Lowest
+                      </span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="py-2 pr-3 font-medium text-slate-500">Duration</td>
+                {flights.map((f) => (
+                  <td key={f.id} className="px-2 py-2 text-slate-700">
+                    {f.duration} ({f.stopLabel})
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="py-2 pr-3 font-medium text-slate-500">Schedule</td>
+                {flights.map((f) => (
+                  <td key={f.id} className="px-2 py-2 text-slate-700">
+                    {f.departureTime} → {f.arrivalTime}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="py-2 pr-3 font-medium text-slate-500">
+                  Delay Risk <span className="text-[10px] text-slate-400">(est.)</span>
+                </td>
+                {flights.map((f) => (
+                  <td key={f.id} className="px-2 py-2 text-slate-700">
+                    {f.delayRisk.label}
+                    {f.delayRisk.probabilityPct === lowestRisk && (
+                      <span className="ml-1.5 rounded bg-[#E6F2F0] px-1.5 py-0.5 text-[10px] font-semibold text-[#0F6B5D]">
+                        Best
+                      </span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="py-2 pr-3 font-medium text-slate-500">Refund Policy</td>
+                {flights.map((f) => (
+                  <td key={f.id} className="px-2 py-2 text-slate-700">
+                    {f.refundPolicy.label}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="py-2 pr-3" />
+                {flights.map((f) => (
+                  <td key={f.id} className="px-2 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => onSelectFlight(f)}
+                      className="rounded-lg bg-[#0F6B5D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0C574B]"
+                    >
+                      Inspect
+                    </button>
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/components/DateStrip.tsx">
+import React from 'react';
+import { DateOption } from '../types';
+
+interface DateStripProps {
+  dates: DateOption[];
+  selectedDate: string;
+  onSelectDate: (isoDate: string) => void;
+}
+
+export const DateStrip: React.FC<DateStripProps> = ({
+  dates,
+  selectedDate,
+  onSelectDate,
+}) => {
+  return (
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm">
+      <div className="thin-scrollbar flex items-center gap-1.5 overflow-x-auto">
+        {dates.map((item) => {
+          const isActive = item.iso === selectedDate;
+          return (
+            <button
+              key={item.iso}
+              type="button"
+              onClick={() => onSelectDate(item.iso)}
+              className={`flex min-w-[82px] flex-1 flex-col items-center rounded-xl px-3 py-2 text-center transition-all ${
+                isActive
+                  ? 'bg-[#0F6B5D] text-white shadow-sm'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <span
+                className={`text-[11px] font-medium ${
+                  isActive ? 'text-white/80' : 'text-slate-400'
+                }`}
+              >
+                {item.dayName}
+              </span>
+              <span className="text-xs font-semibold">{item.label}</span>
+              <span
+                className={`mt-0.5 text-[11px] font-medium ${
+                  isActive ? 'text-emerald-100' : 'text-slate-500'
+                }`}
+              >
+                ${item.minPrice}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/components/ErrorBoundary.tsx">
+import React from 'react';
+import { AlertTriangle, RotateCcw } from 'lucide-react';
+
+interface ErrorBoundaryProps {
+  children: React.ReactNode;
+  fallbackTitle?: string;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+}
+
+export class ErrorBoundary extends React.Component<
+  ErrorBoundaryProps,
+  ErrorBoundaryState
+> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error.message || 'An unexpected rendering error occurred.',
+    };
+  }
+
+  handleReset = () => {
+    this.setState({ hasError: false, errorMessage: '' });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-rose-50/70 p-6 text-center">
+          <AlertTriangle className="mb-2 h-7 w-7 text-rose-600" />
+          <h3 className="text-sm font-semibold text-rose-900">
+            {this.props.fallbackTitle ?? 'Something went wrong in this panel'}
+          </h3>
+          <p className="mt-1 max-w-sm text-xs text-rose-700">
+            {this.state.errorMessage}
+          </p>
+          <button
+            type="button"
+            onClick={this.handleReset}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#0F6B5D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0C574B]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Try Again
+          </button>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+</file>
+
+<file path="frontend/src/components/FlightCard.tsx">
+import React from 'react';
+import { Clock, Info, Scale } from 'lucide-react';
+import { DelayRiskLevel, Flight } from '../types';
+
+interface FlightCardProps {
+  flight: Flight;
+  isSelected: boolean;
+  isCompared?: boolean;
+  onSelect: (flight: Flight) => void;
+  onToggleCompare?: (flight: Flight) => void;
+}
+
+const RISK_STYLES: Record<
+  DelayRiskLevel,
+  { badge: string; dot: string }
+> = {
+  low: {
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    dot: 'bg-emerald-500',
+  },
+  moderate: {
+    badge: 'bg-amber-50 text-amber-700 border-amber-200',
+    dot: 'bg-amber-500',
+  },
+  elevated: {
+    badge: 'bg-rose-50 text-rose-700 border-rose-200',
+    dot: 'bg-rose-500',
+  },
+};
+
+export const FlightCard: React.FC<FlightCardProps> = ({
+  flight,
+  isSelected,
+  isCompared = false,
+  onSelect,
+  onToggleCompare,
+}) => {
+  const riskStyle = RISK_STYLES[flight.delayRisk.level];
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onSelect(flight)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(flight);
+        }
+      }}
+      className={`cursor-pointer rounded-2xl border bg-white p-4 transition-all ${
+        isSelected
+          ? 'border-2 border-[#0F6B5D] shadow-md ring-2 ring-[#0F6B5D]/10'
+          : 'border-slate-200/80 shadow-sm hover:border-slate-300 hover:shadow'
+      }`}
+    >
+      {/* Top Row: Airline + Badges + Price */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {/* Airline Logo */}
+          <div
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white shadow-sm"
+            style={{ backgroundColor: flight.airlineColor }}
+            aria-hidden="true"
+          >
+            {flight.airlineCode}
+          </div>
+
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-slate-900">
+                {flight.airlineName}
+              </span>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                {flight.flightNumber}
+              </span>
+              <span
+                className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                  flight.cabin === 'Business'
+                    ? 'bg-[#E6F2F0] text-[#0F6B5D]'
+                    : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                {flight.cabin}
+              </span>
+            </div>
+
+            {/* Delay Risk Badge + Historical Estimate Disclaimer */}
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span
+                title={flight.delayRisk.disclaimer}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${riskStyle.badge}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${riskStyle.dot}`} />
+                Delay Risk: {flight.delayRisk.label}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                <Info className="h-3 w-3 shrink-0" />
+                <span>Historical estimate</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Price + Compare Toggle */}
+        <div className="flex items-center gap-3">
+          {onToggleCompare && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleCompare(flight);
+              }}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                isCompared
+                  ? 'border-[#0F6B5D] bg-[#E6F2F0] text-[#0F6B5D]'
+                  : 'border-slate-200 bg-[#F8FAFC] text-slate-600 hover:border-slate-300'
+              }`}
+            >
+              <Scale className="h-3 w-3" />
+              <span>{isCompared ? 'Comparing' : '+ Compare'}</span>
+            </button>
+          )}
+          <div className="text-right">
+            <div className="text-lg font-bold text-slate-900">
+              ${flight.price}
+            </div>
+            <div className="text-[11px] text-slate-400">per passenger</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Row: Times & Timeline */}
+      <div className="mt-4 flex items-center justify-between gap-4 border-t border-slate-100 pt-3.5">
+        <div>
+          <div className="text-base font-bold text-slate-900">
+            {flight.departureTime}
+          </div>
+          <div className="text-xs font-semibold text-slate-500">
+            {flight.departureIata}
+          </div>
+        </div>
+
+        <div className="flex flex-1 flex-col items-center px-2">
+          <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
+            <Clock className="h-3 w-3 text-slate-400" />
+            <span>{flight.duration}</span>
+          </div>
+          <div className="relative my-1.5 flex w-full items-center">
+            <span className="h-2 w-2 rounded-full border-2 border-[#0F6B5D] bg-white" />
+            <div className="h-[1.5px] flex-1 bg-slate-200" />
+            {flight.stops > 0 && (
+              <span className="mx-1 h-2 w-2 rounded-full bg-amber-400" />
+            )}
+            <div className="h-[1.5px] flex-1 bg-slate-200" />
+            <span className="h-2 w-2 rounded-full bg-[#0F6B5D]" />
+          </div>
+          <div className="text-[11px] font-medium text-slate-500">
+            {flight.stopLabel}
+          </div>
+        </div>
+
+        <div className="text-right">
+          <div className="text-base font-bold text-slate-900">
+            {flight.arrivalTime}
+          </div>
+          <div className="text-xs font-semibold text-slate-500">
+            {flight.arrivalIata}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/components/FlightDetailsPanel.tsx">
+import React from 'react';
+import {
+  Briefcase,
+  Luggage,
+  Wifi,
+  Utensils,
+  Zap,
+  ShieldCheck,
+  Plane,
+  AlertCircle,
+} from 'lucide-react';
+import { Flight } from '../types';
+
+interface FlightDetailsPanelProps {
+  flight: Flight | null;
+  passengers: number;
+  onChooseFlight: (flight: Flight) => void;
+}
+
+export const FlightDetailsPanel: React.FC<FlightDetailsPanelProps> = ({
+  flight,
+  passengers,
+  onChooseFlight,
+}) => {
+  if (!flight) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center p-6 text-center text-slate-400">
+        <Plane className="mb-2 h-8 w-8 text-slate-300" />
+        <p className="text-sm font-medium text-slate-600">No flight selected</p>
+        <p className="mt-1 text-xs">
+          Click any flight card to view route details, baggage &amp; policy rules.
+        </p>
+      </div>
+    );
+  }
+
+  const totalPrice = flight.price * passengers;
+
+  return (
+    <div className="flex h-full flex-col justify-between">
+      <div className="thin-scrollbar space-y-4 overflow-y-auto p-4">
+        {/* Compact Route Summary / Map Placeholder */}
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br from-[#F8FAFC] to-[#E6F2F0]/60 p-4">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-semibold text-slate-800">
+              {flight.airlineName} · {flight.flightNumber}
+            </span>
+            <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0F6B5D] shadow-sm">
+              {flight.cabin}
+            </span>
+          </div>
+
+          {/* Clean SVG Route Arc */}
+          <div className="relative my-2 flex items-center justify-between px-1">
+            <div>
+              <div className="text-lg font-bold text-slate-900">
+                {flight.departureIata}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                {flight.departureCity}
+              </div>
+            </div>
+
+            <div className="mx-3 flex-1">
+              <svg
+                viewBox="0 0 180 42"
+                className="h-10 w-full"
+                aria-hidden="true"
+              >
+                <path
+                  d="M 10 34 Q 90 2 170 34"
+                  fill="none"
+                  stroke="#0F6B5D"
+                  strokeWidth="2"
+                  strokeDasharray="4 4"
+                />
+                <circle cx="10" cy="34" r="3.5" fill="#0F6B5D" />
+                <circle cx="170" cy="34" r="3.5" fill="#0F6B5D" />
+                {flight.stops > 0 && (
+                  <circle cx="90" cy="18" r="3.5" fill="#F59E0B" />
+                )}
+              </svg>
+              <div className="-mt-1 text-center text-[11px] font-medium text-slate-500">
+                {flight.duration} · {flight.stopLabel}
+              </div>
+            </div>
+
+            <div className="text-right">
+              <div className="text-lg font-bold text-slate-900">
+                {flight.arrivalIata}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                {flight.arrivalCity}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Baggage & Amenity Icons */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+          <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            Baggage &amp; Amenities
+          </h3>
+          <div className="grid grid-cols-2 gap-2.5 text-xs text-slate-700">
+            <div className="flex items-center gap-2 rounded-xl bg-[#F8FAFC] p-2">
+              <Briefcase className="h-4 w-4 shrink-0 text-[#0F6B5D]" />
+              <span className="truncate">{flight.amenities.carryOn}</span>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl bg-[#F8FAFC] p-2">
+              <Luggage className="h-4 w-4 shrink-0 text-[#0F6B5D]" />
+              <span className="truncate">{flight.amenities.checkedBag}</span>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl bg-[#F8FAFC] p-2">
+              <Wifi
+                className={`h-4 w-4 shrink-0 ${
+                  flight.amenities.wifi ? 'text-[#0F6B5D]' : 'text-slate-300'
+                }`}
+              />
+              <span>{flight.amenities.wifi ? 'In-flight Wi-Fi' : 'No Wi-Fi'}</span>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl bg-[#F8FAFC] p-2">
+              <Utensils className="h-4 w-4 shrink-0 text-[#0F6B5D]" />
+              <span className="truncate">{flight.amenities.meals}</span>
+            </div>
+            {flight.amenities.power && (
+              <div className="col-span-2 flex items-center gap-2 rounded-xl bg-[#F8FAFC] p-2">
+                <Zap className="h-4 w-4 shrink-0 text-[#0F6B5D]" />
+                <span>In-seat USB &amp; AC power available</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Vertical Timeline (Departure -> Transit -> Arrival) */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            Itinerary Timeline
+          </h3>
+          <div className="space-y-4">
+            {flight.timeline.map((stop, idx) => {
+              const isLast = idx === flight.timeline.length - 1;
+              return (
+                <div key={`${stop.iata}-${stop.type}`} className="relative flex gap-3">
+                  {/* Connector line */}
+                  {!isLast && (
+                    <div className="absolute left-[7px] top-5 h-[calc(100%+4px)] w-[1.5px] bg-slate-200" />
+                  )}
+
+                  {/* Dot */}
+                  <div
+                    className={`relative z-10 mt-1 h-4 w-4 shrink-0 rounded-full border-2 ${
+                      stop.type === 'transit'
+                        ? 'border-amber-500 bg-amber-50'
+                        : 'border-[#0F6B5D] bg-[#E6F2F0]'
+                    }`}
+                  />
+
+                  <div className="flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-900">
+                        {stop.time} · {stop.iata} ({stop.city})
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-400">
+                        {stop.date}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {stop.airport}
+                      {stop.terminal ? ` · ${stop.terminal}` : ''}
+                    </p>
+                    {stop.layoverDuration && (
+                      <span className="mt-1 inline-block rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                        Transit · {stop.layoverDuration}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Refund / Policy Badge */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+          <div className="flex items-start gap-2.5">
+            {flight.refundPolicy.refundable ? (
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            )}
+            <div>
+              <span
+                className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  flight.refundPolicy.refundable
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-amber-50 text-amber-700'
+                }`}
+              >
+                {flight.refundPolicy.label}
+              </span>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                {flight.refundPolicy.details}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Total Price + Choose Flight CTA */}
+      <div className="border-t border-slate-200/80 bg-white p-4">
+        <div className="mb-3 flex items-baseline justify-between">
+          <div>
+            <span className="text-xs font-medium text-slate-500">Total Price</span>
+            <span className="block text-[11px] text-slate-400">
+              {passengers} {passengers === 1 ? 'passenger' : 'passengers'} · taxes included
+            </span>
+          </div>
+          <span className="text-xl font-bold text-slate-900">${totalPrice}</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onChooseFlight(flight)}
+          className="w-full rounded-xl bg-[#0F6B5D] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0C574B]"
+        >
+          Choose Flight
+        </button>
+      </div>
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/components/FlightStatusView.tsx">
+import React, { useEffect, useState } from 'react';
+import { Activity, RefreshCw, Search } from 'lucide-react';
+import { FlightStatusItem } from '../types';
+import { getFlightStatus } from '../services/api';
+
+interface FlightStatusViewProps {
+  onError: (msg: string) => void;
+}
+
+const STATUS_STYLE: Record<FlightStatusItem['status'], string> = {
+  'On Time': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Boarding: 'bg-[#E6F2F0] text-[#0F6B5D] border-[#B8DDD6]',
+  Delayed: 'bg-rose-50 text-rose-700 border-rose-200',
+  Departed: 'bg-slate-100 text-slate-600 border-slate-200',
+};
+
+export const FlightStatusView: React.FC<FlightStatusViewProps> = ({ onError }) => {
+  const [query, setQuery] = useState('');
+  const [items, setItems] = useState<FlightStatusItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadStatuses = async (searchText = query) => {
+    setLoading(true);
+    try {
+      const data = await getFlightStatus(searchText);
+      setItems(data);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Failed to load flight status.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadStatuses('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void loadStatuses(query);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-[#0F6B5D]" />
+            <h1 className="text-base font-semibold text-slate-900">
+              Live Flight Status
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadStatuses(query)}
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter by flight number, airline, or route (e.g. BA 178)..."
+              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] py-2 pl-9 pr-3 text-sm text-slate-800 outline-none focus:border-[#0F6B5D] focus:bg-white"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-xl bg-[#0F6B5D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0C574B]"
+          >
+            Check
+          </button>
+        </form>
+      </div>
+
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white p-4"
+            />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          No flights matched "{query}".
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {items.map((item) => (
+            <div
+              key={item.flightNumber}
+              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-700">
+                  {item.airlineCode}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-slate-900">
+                      {item.flightNumber}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {item.airlineName}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {item.route} · {item.aircraft}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-5 text-xs">
+                <div>
+                  <div className="text-slate-400">Departure</div>
+                  <div className="font-semibold text-slate-900">
+                    {item.estimatedDeparture}
+                    {item.delayMinutes ? (
+                      <span className="ml-1 text-rose-600">
+                        (+{item.delayMinutes}m)
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Terminal / Gate</div>
+                  <div className="font-semibold text-slate-900">
+                    {item.terminal} · {item.gate}
+                  </div>
+                </div>
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                    STATUS_STYLE[item.status]
+                  }`}
+                >
+                  {item.status}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/components/MarkdownRenderer.tsx">
+import React from 'react';
+
+interface MarkdownRendererProps {
+  content: string;
+}
+
+function renderInline(text: string): React.ReactNode[] {
+  // Supports **bold**, *italic*, and `code` cleanly without external libraries
+  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+  const parts = text.split(tokenRegex);
+
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*')) {
+      return (
+        <em key={idx} className="italic text-slate-600">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[11px] text-slate-800"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) => {
+  const lines = content.split('\n');
+  const elements: React.ReactNode[] = [];
+  let listItems: string[] = [];
+
+  const flushList = (keyPrefix: number) => {
+    if (listItems.length === 0) return;
+    elements.push(
+      <ul key={`list-${keyPrefix}`} className="my-1.5 list-disc space-y-1 pl-4">
+        {listItems.map((item, i) => (
+          <li key={i} className="text-xs leading-relaxed text-slate-700">
+            {renderInline(item)}
+          </li>
+        ))}
+      </ul>
+    );
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+
+    if (!line) {
+      flushList(idx);
+      return;
+    }
+
+    if (line.startsWith('### ') || line.startsWith('## ')) {
+      flushList(idx);
+      const headingText = line.replace(/^#{2,3}\s+/, '');
+      elements.push(
+        <h4 key={idx} className="mb-1 mt-2 text-xs font-bold text-slate-900 first:mt-0">
+          {renderInline(headingText)}
+        </h4>
+      );
+      return;
+    }
+
+    if (line.startsWith('- ') || line.startsWith('* ')) {
+      listItems.push(line.slice(2));
+      return;
+    }
+
+    flushList(idx);
+    elements.push(
+      <p key={idx} className="text-xs leading-relaxed text-slate-700">
+        {renderInline(line)}
+      </p>
+    );
+  });
+
+  flushList(lines.length);
+
+  return <div className="space-y-1">{elements}</div>;
+};
+</file>
+
+<file path="frontend/src/components/MyTicketsView.tsx">
+import React from 'react';
+import { FlaskConical, Plane, Ticket } from 'lucide-react';
+import { TicketBooking } from '../types';
+
+interface MyTicketsViewProps {
+  tickets: TicketBooking[];
+  onGoToBookings: () => void;
+}
+
+export const MyTicketsView: React.FC<MyTicketsViewProps> = ({
+  tickets,
+  onGoToBookings,
+}) => {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <Ticket className="h-4 w-4 text-[#0F6B5D]" />
+          <h1 className="text-base font-semibold text-slate-900">My Tickets</h1>
+        </div>
+        <span className="text-xs text-slate-500">
+          {tickets.length} {tickets.length === 1 ? 'reservation' : 'reservations'}
+        </span>
+      </div>
+
+      {tickets.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center shadow-sm">
+          <Plane className="mx-auto mb-3 h-8 w-8 text-slate-300" />
+          <p className="text-sm font-semibold text-slate-800">
+            No test tickets booked yet
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Select a flight in Bookings and click Choose Flight to create a Test Booking.
+          </p>
+          <button
+            type="button"
+            onClick={onGoToBookings}
+            className="mt-4 rounded-xl bg-[#0F6B5D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C574B]"
+          >
+            Browse Flights
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {tickets.map((t) => (
+            <div
+              key={t.bookingRef}
+              className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-lg bg-[#E6F2F0] px-2.5 py-1 font-mono text-xs font-bold text-[#0F6B5D]">
+                    {t.bookingRef}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                    <FlaskConical className="h-3 w-3" />
+                    Test Booking
+                  </span>
+                </div>
+                <span className="text-sm font-bold text-slate-900">
+                  ${t.totalPrice}
+                </span>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                <div>
+                  <div className="text-slate-400">Flight</div>
+                  <div className="font-semibold text-slate-900">
+                    {t.flight.airlineName} · {t.flight.flightNumber}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Route</div>
+                  <div className="font-semibold text-slate-900">
+                    {t.flight.departureIata} → {t.flight.arrivalIata}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Passenger</div>
+                  <div className="font-semibold text-slate-900">
+                    {t.passengerName} ({t.passengersCount})
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Seat / Cabin</div>
+                  <div className="font-semibold text-slate-900">
+                    {t.seatPreference} · {t.flight.cabin}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/components/SearchCard.tsx">
+import React from 'react';
+import { ArrowLeftRight, Calendar, Search, Users, Armchair } from 'lucide-react';
+import { CabinClass, SearchParams } from '../types';
+
+interface SearchCardProps {
+  params: SearchParams;
+  isLoading: boolean;
+  onChange: (next: SearchParams) => void;
+  onSwapAirports: () => void;
+  onSearch: () => void;
+}
+
+const AIRPORT_SUGGESTIONS = [
+  'New York (JFK)',
+  'London (LHR)',
+  'San Francisco (SFO)',
+  'Paris (CDG)',
+  'Dubai (DXB)',
+  'Singapore (SIN)',
+];
+
+export const SearchCard: React.FC<SearchCardProps> = ({
+  params,
+  isLoading,
+  onChange,
+  onSwapAirports,
+  onSearch,
+}) => {
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSearch();
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5"
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-base font-semibold text-slate-900">Search Flights</h1>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
+          <input
+            type="checkbox"
+            checked={params.hasReturn}
+            onChange={(e) =>
+              onChange({ ...params, hasReturn: e.target.checked })
+            }
+            className="h-3.5 w-3.5 rounded border-slate-300 text-[#0F6B5D] focus:ring-[#0F6B5D]"
+          />
+          <span>Return?</span>
+        </label>
+      </div>
+
+      <datalist id="aeromind-airports">
+        {AIRPORT_SUGGESTIONS.map((airport) => (
+          <option key={airport} value={airport} />
+        ))}
+      </datalist>
+
+      {/* Route + Dates + Options */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+        {/* From + Swap + To */}
+        <div className="relative flex flex-col gap-2 sm:flex-row sm:items-end md:col-span-5">
+          <div className="flex-1">
+            <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400">
+              From
+            </label>
+            <input
+              type="text"
+              list="aeromind-airports"
+              value={params.from}
+              onChange={(e) => onChange({ ...params, from: e.target.value })}
+              placeholder="New York (JFK)"
+              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-medium text-slate-800 outline-none transition focus:border-[#0F6B5D] focus:bg-white"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={onSwapAirports}
+            title="Swap From and To"
+            aria-label="Swap From and To airports"
+            className="mx-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-[#0F6B5D] hover:text-[#0F6B5D] sm:mb-0.5"
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+          </button>
+
+          <div className="flex-1">
+            <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400">
+              To
+            </label>
+            <input
+              type="text"
+              list="aeromind-airports"
+              value={params.to}
+              onChange={(e) => onChange({ ...params, to: e.target.value })}
+              placeholder="London (LHR)"
+              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-medium text-slate-800 outline-none transition focus:border-[#0F6B5D] focus:bg-white"
+            />
+          </div>
+        </div>
+
+        {/* Depart (& Return if toggled) */}
+        <div
+          className={`grid gap-2 ${
+            params.hasReturn ? 'grid-cols-2 md:col-span-3' : 'grid-cols-1 md:col-span-2'
+          }`}
+        >
+          <div>
+            <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400">
+              Depart
+            </label>
+            <div className="relative">
+              <Calendar className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                type="date"
+                value={params.departDate}
+                onChange={(e) =>
+                  onChange({ ...params, departDate: e.target.value })
+                }
+                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] py-2 pl-8 pr-2 text-xs font-medium text-slate-800 outline-none transition focus:border-[#0F6B5D] focus:bg-white"
+              />
+            </div>
+          </div>
+
+          {params.hasReturn && (
+            <div>
+              <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                Return
+              </label>
+              <input
+                type="date"
+                value={params.returnDate}
+                min={params.departDate}
+                onChange={(e) =>
+                  onChange({ ...params, returnDate: e.target.value })
+                }
+                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-2.5 py-2 text-xs font-medium text-slate-800 outline-none transition focus:border-[#0F6B5D] focus:bg-white"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Passenger & Class */}
+        <div
+          className={`grid grid-cols-2 gap-2 ${
+            params.hasReturn ? 'md:col-span-2' : 'md:col-span-3'
+          }`}
+        >
+          <div>
+            <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400">
+              Passenger
+            </label>
+            <div className="relative">
+              <Users className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <select
+                value={params.passengers}
+                onChange={(e) =>
+                  onChange({ ...params, passengers: Number(e.target.value) })
+                }
+                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] py-2 pl-8 pr-2 text-xs font-medium text-slate-800 outline-none transition focus:border-[#0F6B5D] focus:bg-white"
+              >
+                {[1, 2, 3, 4].map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? 'Adult' : 'Adults'}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400">
+              Class
+            </label>
+            <div className="relative">
+              <Armchair className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <select
+                value={params.cabin}
+                onChange={(e) =>
+                  onChange({ ...params, cabin: e.target.value as CabinClass })
+                }
+                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] py-2 pl-8 pr-2 text-xs font-medium text-slate-800 outline-none transition focus:border-[#0F6B5D] focus:bg-white"
+              >
+                <option value="Economy">Economy</option>
+                <option value="Business">Business</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Search Button */}
+        <div className="flex items-end md:col-span-2">
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="flex h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F6B5D] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0C574B] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Search className="h-4 w-4" />
+            <span>{isLoading ? 'Searching' : 'Search'}</span>
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+};
+</file>
+
+<file path="frontend/src/components/Sidebar.tsx">
+import React from 'react';
+import {
+  Plane,
+  Sparkles,
+  Activity,
+  Ticket,
+  Briefcase,
+  ArrowRight,
+} from 'lucide-react';
+import { NavSection } from '../types';
+
+interface SidebarProps {
+  activeNav: NavSection;
+  ticketCount: number;
+  onSelectNav: (nav: NavSection) => void;
+  onOpenAiAssistant: () => void;
+}
+
+const NAV_ITEMS: Array<{
+  id: NavSection;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'bookings', label: 'Bookings', icon: Briefcase },
+  { id: 'assistant', label: 'AI Assistant', icon: Sparkles },
+  { id: 'status', label: 'Flight Status', icon: Activity },
+  { id: 'tickets', label: 'My Tickets', icon: Ticket },
+];
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  activeNav,
+  ticketCount,
+  onSelectNav,
+  onOpenAiAssistant,
+}) => {
+  return (
+    <aside className="flex h-full w-full flex-col justify-between border-b border-slate-200/80 bg-white p-4 lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r lg:p-5">
+      <div>
+        {/* Brand Logo */}
+        <div className="mb-6 flex items-center gap-2.5 px-1">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F6B5D] text-white shadow-sm">
+            <Plane className="h-5 w-5 -rotate-12" />
+          </div>
+          <div>
+            <span className="text-base font-bold tracking-tight text-slate-900">
+              AeroMind
+            </span>
+            <span className="block text-[11px] font-medium text-slate-400">
+              Travel Copilot
+            </span>
+          </div>
+        </div>
+
+        {/* Primary Navigation */}
+        <nav aria-label="Primary Navigation" className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            const isActive = activeNav === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSelectNav(id)}
+                className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-[#0F6B5D] text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{label}</span>
+                </span>
+                {id === 'tickets' && ticketCount > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {ticketCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Bottom AI Trigger Card */}
+      <div className="mt-5 hidden rounded-2xl border border-slate-200 bg-[#F8FAFC] p-4 lg:block">
+        <div className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#E6F2F0] text-[#0F6B5D]">
+          <Sparkles className="h-4 w-4" />
+        </div>
+        <p className="text-xs font-semibold leading-relaxed text-slate-800">
+          Plan &amp; check policies with AeroMind AI
+        </p>
+        <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+          Instant baggage rules, delay insights &amp; fare comparisons.
+        </p>
+        <button
+          type="button"
+          onClick={onOpenAiAssistant}
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F6B5D] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0C574B]"
+        >
+          <span>Try Now</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </aside>
+  );
+};
+</file>
+
+<file path="frontend/src/components/ToastContainer.tsx">
+import React from 'react';
+import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { ToastAlert } from '../types';
+
+interface ToastContainerProps {
+  toasts: ToastAlert[];
+  onDismiss: (id: string) => void;
+}
+
+export const ToastContainer: React.FC<ToastContainerProps> = ({
+  toasts,
+  onDismiss,
+}) => {
+  if (toasts.length === 0) return null;
+
+  return (
+    <div
+      aria-live="polite"
+      className="fixed bottom-4 right-4 z-50 flex max-w-sm flex-col gap-2"
+    >
+      {toasts.map((toast) => {
+        const isError = toast.type === 'error';
+        const isSuccess = toast.type === 'success';
+
+        return (
+          <div
+            key={toast.id}
+            className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs shadow-lg ${
+              isError
+                ? 'border-rose-200 bg-rose-50 text-rose-800'
+                : isSuccess
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-slate-200 bg-white text-slate-800'
+            }`}
+          >
+            {isError ? (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            ) : isSuccess ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0F6B5D]" />
+            )}
+            <span className="flex-1 leading-relaxed">{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => onDismiss(toast.id)}
+              aria-label="Dismiss notification"
+              className="rounded p-0.5 opacity-60 hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/pages/BookingsPage.tsx">
+import React from 'react';
+import { AlertCircle, PlaneTakeoff, RefreshCw } from 'lucide-react';
+import { Flight, SearchParams } from '../types';
+import { DATE_STRIP_OPTIONS } from '../services/api';
+import { SearchCard } from '../components/SearchCard';
+import { DateStrip } from '../components/DateStrip';
+import { FlightCard } from '../components/FlightCard';
+import { ComparePanel } from '../components/ComparePanel';
+
+interface BookingsPageProps {
+  searchParams: SearchParams;
+  flights: Flight[];
+  selectedFlight: Flight | null;
+  comparedFlights: Flight[];
+  flightsLoading: boolean;
+  flightsError: string | null;
+  onSearchParamsChange: (next: SearchParams) => void;
+  onSwapAirports: () => void;
+  onSearch: () => void;
+  onSelectDate: (isoDate: string) => void;
+  onSelectFlight: (flight: Flight) => void;
+  onToggleCompare: (flight: Flight) => void;
+  onRemoveCompare: (flightId: string) => void;
+  onClearCompare: () => void;
+}
+
+export const BookingsPage: React.FC<BookingsPageProps> = ({
+  searchParams,
+  flights,
+  selectedFlight,
+  comparedFlights,
+  flightsLoading,
+  flightsError,
+  onSearchParamsChange,
+  onSwapAirports,
+  onSearch,
+  onSelectDate,
+  onSelectFlight,
+  onToggleCompare,
+  onRemoveCompare,
+  onClearCompare,
+}) => {
+  return (
+    <>
+      <SearchCard
+        params={searchParams}
+        isLoading={flightsLoading}
+        onChange={onSearchParamsChange}
+        onSwapAirports={onSwapAirports}
+        onSearch={onSearch}
+      />
+
+      <DateStrip
+        dates={DATE_STRIP_OPTIONS}
+        selectedDate={searchParams.departDate}
+        onSelectDate={onSelectDate}
+      />
+
+      {/* Side-by-side comparison matrix (2–3 flights) */}
+      <ComparePanel
+        flights={comparedFlights}
+        onRemove={onRemoveCompare}
+        onClear={onClearCompare}
+        onSelectFlight={onSelectFlight}
+      />
+
+      {/* Inline Error Alert */}
+      {flightsError && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            <span>{flightsError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onSearch}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 font-semibold text-rose-700 shadow-sm hover:bg-rose-100"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Results Header */}
+      <div className="flex items-center justify-between px-1">
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+          <PlaneTakeoff className="h-4 w-4 text-[#0F6B5D]" />
+          <span>
+            {flightsLoading
+              ? 'Searching best routes...'
+              : `${flights.length} flights found · ${searchParams.cabin}`}
+          </span>
+        </div>
+        <span className="text-[11px] text-slate-400">
+          Delay risk uses historical estimates
+        </span>
+      </div>
+
+      {/* Flight Result Cards */}
+      {flightsLoading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white p-4"
+            />
+          ))}
+        </div>
+      ) : flights.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+          No flights found for this route. Try adjusting your airports or date.
+        </div>
+      ) : (
+        <div className="space-y-3 pb-4">
+          {flights.map((flight) => (
+            <FlightCard
+              key={flight.id}
+              flight={flight}
+              isSelected={selectedFlight?.id === flight.id}
+              isCompared={comparedFlights.some((c) => c.id === flight.id)}
+              onSelect={onSelectFlight}
+              onToggleCompare={onToggleCompare}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+};
+</file>
+
+<file path="frontend/src/pages/FlightStatusPage.tsx">
+import React, { useEffect, useState } from 'react';
+import { Activity, RefreshCw, Search } from 'lucide-react';
+import { FlightStatusItem } from '../types';
+import { getFlightStatus } from '../services/api';
+
+interface FlightStatusPageProps {
+  onError: (msg: string) => void;
+}
+
+const STATUS_STYLE: Record<FlightStatusItem['status'], string> = {
+  'On Time': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Boarding: 'bg-[#E6F2F0] text-[#0F6B5D] border-[#B8DDD6]',
+  Delayed: 'bg-rose-50 text-rose-700 border-rose-200',
+  Departed: 'bg-slate-100 text-slate-600 border-slate-200',
+};
+
+export const FlightStatusPage: React.FC<FlightStatusPageProps> = ({ onError }) => {
+  const [query, setQuery] = useState('');
+  const [items, setItems] = useState<FlightStatusItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadStatuses = async (searchText = query) => {
+    setLoading(true);
+    try {
+      const data = await getFlightStatus(searchText);
+      setItems(data);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Failed to load flight status.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadStatuses('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void loadStatuses(query);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-[#0F6B5D]" />
+            <h1 className="text-base font-semibold text-slate-900">
+              Live Flight Status
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadStatuses(query)}
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter by flight number, airline, or route (e.g. BA 178)..."
+              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] py-2 pl-9 pr-3 text-sm text-slate-800 outline-none focus:border-[#0F6B5D] focus:bg-white"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-xl bg-[#0F6B5D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0C574B]"
+          >
+            Check
+          </button>
+        </form>
+      </div>
+
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white p-4"
+            />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          No flights matched &quot;{query}&quot;.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {items.map((item) => (
+            <div
+              key={item.flightNumber}
+              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-700">
+                  {item.airlineCode}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-slate-900">
+                      {item.flightNumber}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {item.airlineName}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {item.route} · {item.aircraft}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-5 text-xs">
+                <div>
+                  <div className="text-slate-400">Departure</div>
+                  <div className="font-semibold text-slate-900">
+                    {item.estimatedDeparture}
+                    {item.delayMinutes ? (
+                      <span className="ml-1 text-rose-600">
+                        (+{item.delayMinutes}m)
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Terminal / Gate</div>
+                  <div className="font-semibold text-slate-900">
+                    {item.terminal} · {item.gate}
+                  </div>
+                </div>
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                    STATUS_STYLE[item.status]
+                  }`}
+                >
+                  {item.status}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/pages/MyTicketsPage.tsx">
+import React from 'react';
+import { FlaskConical, Plane, Ticket } from 'lucide-react';
+import { TicketBooking } from '../types';
+
+interface MyTicketsPageProps {
+  tickets: TicketBooking[];
+  onGoToBookings: () => void;
+}
+
+export const MyTicketsPage: React.FC<MyTicketsPageProps> = ({
+  tickets,
+  onGoToBookings,
+}) => {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <Ticket className="h-4 w-4 text-[#0F6B5D]" />
+          <h1 className="text-base font-semibold text-slate-900">My Tickets</h1>
+        </div>
+        <span className="text-xs text-slate-500">
+          {tickets.length} {tickets.length === 1 ? 'reservation' : 'reservations'}
+        </span>
+      </div>
+
+      {tickets.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center shadow-sm">
+          <Plane className="mx-auto mb-3 h-8 w-8 text-slate-300" />
+          <p className="text-sm font-semibold text-slate-800">
+            No test tickets booked yet
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Select a flight in Bookings and click Choose Flight to create a Test Booking.
+          </p>
+          <button
+            type="button"
+            onClick={onGoToBookings}
+            className="mt-4 rounded-xl bg-[#0F6B5D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C574B]"
+          >
+            Browse Flights
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {tickets.map((t) => (
+            <div
+              key={t.bookingRef}
+              className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-lg bg-[#E6F2F0] px-2.5 py-1 font-mono text-xs font-bold text-[#0F6B5D]">
+                    {t.bookingRef}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                    <FlaskConical className="h-3 w-3" />
+                    Test Booking
+                  </span>
+                </div>
+                <span className="text-sm font-bold text-slate-900">
+                  ${t.totalPrice}
+                </span>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                <div>
+                  <div className="text-slate-400">Flight</div>
+                  <div className="font-semibold text-slate-900">
+                    {t.flight.airlineName} · {t.flight.flightNumber}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Route</div>
+                  <div className="font-semibold text-slate-900">
+                    {t.flight.departureIata} → {t.flight.arrivalIata}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Passenger</div>
+                  <div className="font-semibold text-slate-900">
+                    {t.passengerName} ({t.passengersCount})
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Seat / Cabin</div>
+                  <div className="font-semibold text-slate-900">
+                    {t.seatPreference} · {t.flight.cabin}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+</file>
+
+<file path="frontend/src/services/api.ts">
+import {
+  BookingRequest,
+  ChatResponse,
+  DateOption,
+  DelayRisk,
+  Flight,
+  FlightStatusItem,
+  FlightVerificationResult,
+  RagSource,
+  SearchParams,
+  TicketBooking,
+} from '../types';
+
+/**
+ * Configure VITE_API_BASE_URL in `.env` (e.g. http://localhost:8000) to connect
+ * to the FastAPI backend. When empty, clean mock data is used automatically.
+ */
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/$/, '');
+
+const SIMULATED_DELAY_MS = 320;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const DATE_STRIP_OPTIONS: DateOption[] = [
+  { iso: '2026-08-06', label: '06 Aug', dayName: 'Thu', minPrice: 420 },
+  { iso: '2026-08-07', label: '07 Aug', dayName: 'Fri', minPrice: 465 },
+  { iso: '2026-08-08', label: '08 Aug', dayName: 'Sat', minPrice: 510 },
+  { iso: '2026-08-09', label: '09 Aug', dayName: 'Sun', minPrice: 485 },
+  { iso: '2026-08-10', label: '10 Aug', dayName: 'Mon', minPrice: 398 },
+  { iso: '2026-08-11', label: '11 Aug', dayName: 'Tue', minPrice: 412 },
+  { iso: '2026-08-12', label: '12 Aug', dayName: 'Wed', minPrice: 430 },
+  { iso: '2026-08-13', label: '13 Aug', dayName: 'Thu', minPrice: 445 },
+];
+
+export const AIRPORT_DIRECTORY: Record<string, { city: string; airport: string }> = {
+  JFK: { city: 'New York', airport: 'John F. Kennedy Intl' },
+  LHR: { city: 'London', airport: 'Heathrow Airport' },
+  SFO: { city: 'San Francisco', airport: 'San Francisco Intl' },
+  DXB: { city: 'Dubai', airport: 'Dubai International' },
+  SIN: { city: 'Singapore', airport: 'Changi Airport' },
+  CDG: { city: 'Paris', airport: 'Charles de Gaulle' },
+  FRA: { city: 'Frankfurt', airport: 'Frankfurt Airport' },
+  BOS: { city: 'Boston', airport: 'Logan International' },
+  KEF: { city: 'Reykjavik', airport: 'Keflavik International' },
+};
+
+function extractIata(value: string, fallback: string): string {
+  const match = value.trim().toUpperCase().match(/\b([A-Z]{3})\b/);
+  return match ? match[1] : fallback;
+}
+
+function getAirportMeta(iata: string) {
+  return (
+    AIRPORT_DIRECTORY[iata] ?? {
+      city: iata,
+      airport: `${iata} International Airport`,
+    }
+  );
+}
+
+const DELAY_DISCLAIMER =
+  'Historical ML estimate based on airline, route, and departure window; not live ATC.';
+
+function buildMockFlights(params: SearchParams): Flight[] {
+  const fromIata = extractIata(params.from, 'JFK');
+  const toIata = extractIata(params.to, 'LHR');
+  const fromMeta = getAirportMeta(fromIata);
+  const toMeta = getAirportMeta(toIata);
+
+  const selectedDate =
+    DATE_STRIP_OPTIONS.find((d) => d.iso === params.departDate)?.label ?? params.departDate;
+
+  const dateShift =
+    (DATE_STRIP_OPTIONS.findIndex((d) => d.iso === params.departDate) % 4) * 18 || 0;
+
+  const isBusiness = params.cabin === 'Business';
+  const cabinMultiplier = isBusiness ? 2.45 : 1;
+
+  const baseFlights: Array<{
+    id: string;
+    airlineName: string;
+    airlineCode: string;
+    airlineColor: string;
+    flightNumber: string;
+    departureTime: string;
+    arrivalTime: string;
+    duration: string;
+    stops: number;
+    stopLabel: string;
+    seatsAvailable: number;
+    transitIata?: string;
+    transitLayover?: string;
+    basePrice: number;
+    delayRisk: DelayRisk;
+    refundable: boolean;
+    refundLabel: string;
+    refundDetails: string;
+    wifi: boolean;
+    meals: string;
+  }> = [
+    {
+      id: `am-${fromIata}-${toIata}-104`,
+      airlineName: 'British Airways',
+      airlineCode: 'BA',
+      airlineColor: '#1E3A8A',
+      flightNumber: 'BA 178',
+      departureTime: '08:15',
+      arrivalTime: '20:05',
+      duration: '6h 50m',
+      stops: 0,
+      stopLabel: 'Nonstop',
+      seatsAvailable: 9,
+      basePrice: 448,
+      delayRisk: {
+        level: 'low',
+        probabilityPct: 11,
+        label: 'Low Risk · 11%',
+        disclaimer: DELAY_DISCLAIMER,
+        modelVersion: 'xgb-delay-v1-placeholder',
+      },
+      refundable: true,
+      refundLabel: 'Flexible Refundable',
+      refundDetails: 'Free changes up to 24h before departure; 90% refund on cancellation.',
+      wifi: true,
+      meals: '2 hot meals & drinks',
+    },
+    {
+      id: `am-${fromIata}-${toIata}-218`,
+      airlineName: 'Virgin Atlantic',
+      airlineCode: 'VS',
+      airlineColor: '#991B1B',
+      flightNumber: 'VS 046',
+      departureTime: '11:30',
+      arrivalTime: '23:25',
+      duration: '6h 55m',
+      stops: 0,
+      stopLabel: 'Nonstop',
+      seatsAvailable: 6,
+      basePrice: 418,
+      delayRisk: {
+        level: 'low',
+        probabilityPct: 14,
+        label: 'Low Risk · 14%',
+        disclaimer: DELAY_DISCLAIMER,
+        modelVersion: 'xgb-delay-v1-placeholder',
+      },
+      refundable: false,
+      refundLabel: 'Standard Change Fee',
+      refundDetails: '$75 change fee + fare difference; 24h risk-free cancellation.',
+      wifi: true,
+      meals: 'Hot meal & snack service',
+    },
+    {
+      id: `am-${fromIata}-${toIata}-309`,
+      airlineName: 'Delta Air Lines',
+      airlineCode: 'DL',
+      airlineColor: '#0F4C81',
+      flightNumber: 'DL 002',
+      departureTime: '14:40',
+      arrivalTime: '05:10',
+      duration: '9h 30m',
+      stops: 1,
+      stopLabel: '1 stop · BOS',
+      seatsAvailable: 4,
+      transitIata: 'BOS',
+      transitLayover: '1h 35m layover',
+      basePrice: 398,
+      delayRisk: {
+        level: 'moderate',
+        probabilityPct: 26,
+        label: 'Moderate · 26%',
+        disclaimer: DELAY_DISCLAIMER,
+        modelVersion: 'xgb-delay-v1-placeholder',
+      },
+      refundable: false,
+      refundLabel: 'Credit Voucher Eligible',
+      refundDetails: 'Cancel anytime before departure for full eCredit valid 12 months.',
+      wifi: true,
+      meals: 'Bistro meal & beverages',
+    },
+    {
+      id: `am-${fromIata}-${toIata}-412`,
+      airlineName: 'Lufthansa',
+      airlineCode: 'LH',
+      airlineColor: '#0B1F44',
+      flightNumber: 'LH 401',
+      departureTime: '17:55',
+      arrivalTime: '09:45',
+      duration: '10h 50m',
+      stops: 1,
+      stopLabel: '1 stop · FRA',
+      seatsAvailable: 5,
+      transitIata: 'FRA',
+      transitLayover: '2h 05m layover',
+      basePrice: 462,
+      delayRisk: {
+        level: 'elevated',
+        probabilityPct: 38,
+        label: 'Elevated · 38%',
+        disclaimer: DELAY_DISCLAIMER,
+        modelVersion: 'xgb-delay-v1-placeholder',
+      },
+      refundable: true,
+      refundLabel: 'Full Refundable',
+      refundDetails: '100% refundable up to 6h prior to departure; priority rebooking.',
+      wifi: true,
+      meals: 'Multi-course dining',
+    },
+    {
+      id: `am-${fromIata}-${toIata}-519`,
+      airlineName: 'Icelandair',
+      airlineCode: 'FI',
+      airlineColor: '#0369A1',
+      flightNumber: 'FI 614',
+      departureTime: '20:30',
+      arrivalTime: '11:40',
+      duration: '10h 10m',
+      stops: 1,
+      stopLabel: '1 stop · KEF',
+      seatsAvailable: 11,
+      transitIata: 'KEF',
+      transitLayover: '1h 20m layover',
+      basePrice: 389,
+      delayRisk: {
+        level: 'moderate',
+        probabilityPct: 22,
+        label: 'Moderate · 22%',
+        disclaimer: DELAY_DISCLAIMER,
+        modelVersion: 'xgb-delay-v1-placeholder',
+      },
+      refundable: false,
+      refundLabel: 'Basic Fare Rules',
+      refundDetails: 'Non-refundable after 24h; date change available for $95 fee.',
+      wifi: false,
+      meals: 'Complimentary soft drinks',
+    },
+  ];
+
+  return baseFlights.map((item) => {
+    const price = Math.round((item.basePrice + dateShift) * cabinMultiplier);
+    const transitMeta = item.transitIata ? getAirportMeta(item.transitIata) : null;
+
+    const timeline = [
+      {
+        type: 'departure' as const,
+        time: item.departureTime,
+        date: selectedDate,
+        iata: fromIata,
+        city: fromMeta.city,
+        airport: fromMeta.airport,
+        terminal: 'Terminal 4',
+      },
+      ...(item.transitIata && transitMeta
+        ? [
+            {
+              type: 'transit' as const,
+              time: item.stops === 1 ? '16:15' : '18:00',
+              date: selectedDate,
+              iata: item.transitIata,
+              city: transitMeta.city,
+              airport: transitMeta.airport,
+              terminal: 'Terminal 2',
+              layoverDuration: item.transitLayover,
+            },
+          ]
+        : []),
+      {
+        type: 'arrival' as const,
+        time: item.arrivalTime,
+        date: item.departureTime > item.arrivalTime ? 'Next day' : selectedDate,
+        iata: toIata,
+        city: toMeta.city,
+        airport: toMeta.airport,
+        terminal: 'Terminal 5',
+      },
+    ];
+
+    return {
+      id: `${item.id}-${params.departDate}-${params.cabin}`,
+      airlineName: item.airlineName,
+      airlineCode: item.airlineCode,
+      airlineColor: item.airlineColor,
+      flightNumber: item.flightNumber,
+      cabin: params.cabin,
+      departureTime: item.departureTime,
+      departureIata: fromIata,
+      departureCity: fromMeta.city,
+      arrivalTime: item.arrivalTime,
+      arrivalIata: toIata,
+      arrivalCity: toMeta.city,
+      duration: item.duration,
+      stops: item.stops,
+      stopLabel: item.stopLabel,
+      price,
+      currency: 'USD',
+      date: params.departDate,
+      seatsAvailable: item.seatsAvailable,
+      delayRisk: item.delayRisk,
+      refundPolicy: {
+        label: item.refundLabel,
+        refundable: item.refundable,
+        details: item.refundDetails,
+      },
+      amenities: {
+        carryOn: isBusiness ? '2 × 10 kg cabin bags' : '1 × 8 kg cabin bag',
+        checkedBag: isBusiness ? '2 × 32 kg included' : '1 × 23 kg included',
+        wifi: item.wifi,
+        meals: item.meals,
+        power: true,
+      },
+      timeline,
+    };
+  });
+}
+
+const MOCK_FLIGHT_STATUSES: FlightStatusItem[] = [
+  {
+    flightNumber: 'BA 178',
+    airlineName: 'British Airways',
+    airlineCode: 'BA',
+    route: 'JFK → LHR',
+    scheduledDeparture: '08:15',
+    estimatedDeparture: '08:15',
+    scheduledArrival: '20:05',
+    gate: 'B22',
+    terminal: 'T7',
+    status: 'On Time',
+    aircraft: 'Boeing 777-300ER',
+  },
+  {
+    flightNumber: 'VS 046',
+    airlineName: 'Virgin Atlantic',
+    airlineCode: 'VS',
+    route: 'JFK → LHR',
+    scheduledDeparture: '11:30',
+    estimatedDeparture: '11:40',
+    scheduledArrival: '23:25',
+    gate: 'A14',
+    terminal: 'T4',
+    status: 'Boarding',
+    aircraft: 'Airbus A350-1000',
+  },
+  {
+    flightNumber: 'LH 401',
+    airlineName: 'Lufthansa',
+    airlineCode: 'LH',
+    route: 'JFK → FRA',
+    scheduledDeparture: '17:55',
+    estimatedDeparture: '18:35',
+    scheduledArrival: '07:50',
+    gate: 'C08',
+    terminal: 'T1',
+    status: 'Delayed',
+    delayMinutes: 40,
+    aircraft: 'Boeing 747-8i',
+  },
+  {
+    flightNumber: 'DL 002',
+    airlineName: 'Delta Air Lines',
+    airlineCode: 'DL',
+    route: 'BOS → LHR',
+    scheduledDeparture: '19:10',
+    estimatedDeparture: '19:10',
+    scheduledArrival: '06:45',
+    gate: 'E04',
+    terminal: 'T4',
+    status: 'Departed',
+    aircraft: 'Airbus A330-900neo',
+  },
+];
+
+async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options?.headers ?? {}),
+    },
+    ...options,
+  });
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => '');
+    throw new Error(text || `Request failed with status ${response.status}`);
+  }
+
+  return (await response.json()) as T;
+}
+
+/** GET /api/flights/search */
+export async function searchFlights(params: SearchParams): Promise<Flight[]> {
+  if (API_BASE_URL) {
+    const query = new URLSearchParams({
+      from: extractIata(params.from, 'JFK'),
+      to: extractIata(params.to, 'LHR'),
+      depart_date: params.departDate,
+      passengers: String(params.passengers),
+      cabin: params.cabin,
+      ...(params.hasReturn && params.returnDate ? { return_date: params.returnDate } : {}),
+    });
+    return apiFetch<Flight[]>(`/api/flights/search?${query.toString()}`);
+  }
+
+  await sleep(SIMULATED_DELAY_MS);
+  const fromIata = extractIata(params.from, '');
+  const toIata = extractIata(params.to, '');
+  if (fromIata && toIata && fromIata === toIata) {
+    throw new Error('Origin and destination airports cannot be the same.');
+  }
+  return buildMockFlights(params);
+}
+
+/** POST /api/flights/verify — Rechecks price & availability before booking */
+export async function verifyFlightOffer(
+  flight: Flight,
+  passengersCount: number
+): Promise<FlightVerificationResult> {
+  if (API_BASE_URL) {
+    return apiFetch<FlightVerificationResult>('/api/flights/verify', {
+      method: 'POST',
+      body: JSON.stringify({
+        flight_id: flight.id,
+        expected_price: flight.price,
+        passengers_count: passengersCount,
+      }),
+    });
+  }
+
+  await sleep(260);
+  return {
+    flightId: flight.id,
+    available: true,
+    verifiedPrice: flight.price,
+    currency: flight.currency,
+    seatsRemaining: flight.seatsAvailable ?? 7,
+    verifiedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    message: `Fare verified at $${flight.price}/passenger (${flight.seatsAvailable ?? 7} seats left).`,
+  };
+}
+
+/** POST /api/prediction/delay — ML delay risk inference endpoint */
+export async function predictDelay(flight: Flight): Promise<DelayRisk> {
+  if (API_BASE_URL) {
+    return apiFetch<DelayRisk>('/api/prediction/delay', {
+      method: 'POST',
+      body: JSON.stringify({
+        flight_id: flight.id,
+        airline_code: flight.airlineCode,
+        origin: flight.departureIata,
+        destination: flight.arrivalIata,
+        departure_time: flight.departureTime,
+        date: flight.date,
+      }),
+    });
+  }
+
+  await sleep(240);
+  return flight.delayRisk;
+}
+
+/** GET /api/flights/status */
+export async function getFlightStatus(query = ''): Promise<FlightStatusItem[]> {
+  if (API_BASE_URL) {
+    const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
+    return apiFetch<FlightStatusItem[]>(`/api/flights/status${qs}`);
+  }
+
+  await sleep(250);
+  const q = query.trim().toLowerCase();
+  if (!q) return MOCK_FLIGHT_STATUSES;
+  return MOCK_FLIGHT_STATUSES.filter(
+    (item) =>
+      item.flightNumber.toLowerCase().includes(q) ||
+      item.airlineName.toLowerCase().includes(q) ||
+      item.route.toLowerCase().includes(q)
+  );
+}
+
+/** POST /api/booking/create */
+export async function createBooking(
+  flight: Flight,
+  payload: BookingRequest
+): Promise<TicketBooking> {
+  if (API_BASE_URL) {
+    return apiFetch<TicketBooking>('/api/booking/create', {
+      method: 'POST',
+      body: JSON.stringify({
+        flight_id: flight.id,
+        passenger_name: payload.passengerName,
+        passenger_email: payload.passengerEmail,
+        passenger_phone: payload.passengerPhone,
+        seat_preference: payload.seatPreference,
+        passengers_count: payload.passengersCount,
+      }),
+    });
+  }
+
+  await sleep(420);
+  const randomCode = Math.random().toString(36).substring(2, 7).toUpperCase();
+  return {
+    bookingRef: `AM-${randomCode}`,
+    createdAt: new Date().toISOString(),
+    isTestBooking: true,
+    status: 'CONFIRMED_TEST',
+    flight,
+    passengerName: payload.passengerName,
+    passengerEmail: payload.passengerEmail,
+    seatPreference: payload.seatPreference,
+    passengersCount: payload.passengersCount,
+    totalPrice: flight.price * payload.passengersCount,
+  };
+}
+
+/** GET /api/booking/{reference} */
+export async function getBookingByReference(
+  reference: string
+): Promise<TicketBooking | null> {
+  if (API_BASE_URL) {
+    return apiFetch<TicketBooking>(`/api/booking/${encodeURIComponent(reference)}`);
+  }
+  return null;
+}
+
+/** POST /api/rag/retrieve — Direct RAG knowledge retrieval endpoint */
+export async function retrieveTravelDocs(
+  query: string,
+  topK = 3
+): Promise<RagSource[]> {
+  if (API_BASE_URL) {
+    const res = await apiFetch<{ sources: RagSource[] }>('/api/rag/retrieve', {
+      method: 'POST',
+      body: JSON.stringify({ query, top_k: topK }),
+    });
+    return res.sources;
+  }
+
+  await sleep(220);
+  return [
+    {
+      id: 'src-rag-placeholder',
+      title: 'AeroMind Travel Policy Knowledge Base',
+      section: 'Retrieved Policy Chunk (Mock)',
+      score: 0.91,
+      snippet: `Mock RAG result for "${query}". Connect ChromaDB + Gemini Embeddings in backend/app/rag/pipeline.py.`,
+    },
+  ];
+}
+
+/** POST /api/chat — Agentic RAG (LangGraph + ChromaDB + Tools) */
+export async function sendChatMessage(
+  message: string,
+  sessionId: string,
+  selectedFlight?: Flight | null
+): Promise<ChatResponse> {
+  if (API_BASE_URL) {
+    return apiFetch<ChatResponse>('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify({
+        message,
+        session_id: sessionId,
+        context: selectedFlight
+          ? {
+              flight_id: selectedFlight.id,
+              flight_number: selectedFlight.flightNumber,
+              route: `${selectedFlight.departureIata}-${selectedFlight.arrivalIata}`,
+              cabin: selectedFlight.cabin,
+            }
+          : undefined,
+      }),
+    });
+  }
+
+  await sleep(580);
+  const lower = message.toLowerCase();
+  const flightLabel = selectedFlight
+    ? `${selectedFlight.airlineName} **${selectedFlight.flightNumber}** (${selectedFlight.departureIata} → ${selectedFlight.arrivalIata})`
+    : 'your selected route';
+
+  if (lower.includes('baggage') || lower.includes('luggage') || lower.includes('carry')) {
+    return {
+      session_id: sessionId,
+      tools_used: ['retrieve_travel_information'],
+      reply: `### Baggage Allowance for ${flightLabel}
+
+- **Carry-on:** ${selectedFlight?.amenities.carryOn ?? '1 × 8 kg cabin bag'} plus 1 personal item under the seat.
+- **Checked Baggage:** ${selectedFlight?.amenities.checkedBag ?? '1 × 23 kg checked bag included'} (max linear dimensions 158 cm).
+- **Overweight Fee:** Bags between 24–32 kg incur a standard €65 / \$75 airport surcharge unless flying **Business**.`,
+      sources: [
+        {
+          id: 'src-bag-1',
+          title: 'AeroMind Carrier Baggage Tariff 2026',
+          section: 'Section 3.2 · Transatlantic Cabin & Checked Rules',
+          score: 0.94,
+          snippet:
+            'Economy Standard transatlantic fares include 1 cabin bag (8 kg) and 1 checked bag (23 kg). Business fares expand allowance to 2 × 32 kg checked bags.',
+        },
+        {
+          id: 'src-bag-2',
+          title: 'IATA Cabin Size & Lithium Battery Guide',
+          section: 'Section 1.4 · Carry-On Dimensions',
+          score: 0.87,
+          snippet:
+            'Maximum cabin dimensions are 55 × 40 × 23 cm. Power banks under 100Wh must remain in carry-on luggage.',
+        },
+      ],
+    };
+  }
+
+  if (lower.includes('delay') || lower.includes('risk') || lower.includes('on-time')) {
+    const riskText = selectedFlight
+      ? `**${selectedFlight.delayRisk.label}**`
+      : '**Low Risk · ~14%**';
+    return {
+      session_id: sessionId,
+      tools_used: ['predict_delay', 'retrieve_travel_information'],
+      reply: `### Historical Delay Assessment
+
+For ${flightLabel}, our historical ML model estimates ${riskText}.
+
+- **Key drivers:** Morning departures out of East Coast hubs avoid afternoon convective weather buildup.
+- **Buffer advice:** ${
+        selectedFlight && selectedFlight.stops > 0
+          ? 'Because this itinerary includes a transit stop, keep at least 75 minutes between gates.'
+          : 'Nonstop routing eliminates missed-connection risk.'
+      }
+
+*Note: Historical ML estimate — not a guaranteed real-time flight outcome.*`,
+      sources: [
+        {
+          id: 'src-dly-1',
+          title: 'DOT & Eurocontrol 12-Month Punctuality Dataset',
+          section: 'North Atlantic Corridor · Q3 Historical Aggregates',
+          score: 0.92,
+          snippet:
+            'Morning transatlantic departures before 12:00 local show an 86–89% on-time arrival rate within 15 minutes of schedule.',
+        },
+      ],
+    };
+  }
+
+  if (lower.includes('refund') || lower.includes('cancel') || lower.includes('policy')) {
+    return {
+      session_id: sessionId,
+      tools_used: ['retrieve_travel_information'],
+      reply: `### Refund & Change Policy
+
+For ${flightLabel}, the fare policy is **${
+      selectedFlight?.refundPolicy.label ?? 'Standard Change Fee'
+    }**:
+
+- **Details:** ${
+      selectedFlight?.refundPolicy.details ??
+      'Changes permitted prior to departure; 24-hour risk-free cancellation applies to all US-origin bookings.'
+    }
+- **24-Hour Rule:** Bookings made at least 7 days before departure can be voided within 24 hours for a 100% refund.`,
+      sources: [
+        {
+          id: 'src-pol-1',
+          title: 'Fare Rules & US DOT 24-Hour Cancellation Policy',
+          section: 'Clause 4.1 · Voluntary Changes & Refunds',
+          score: 0.96,
+          snippet:
+            'Passengers may cancel reservations within 24 hours of ticketing without penalty provided booking occurs 7+ days prior to departure.',
+        },
+      ],
+    };
+  }
+
+  return {
+    session_id: sessionId,
+    tools_used: ['search_flights', 'retrieve_travel_information'],
+    reply: `Here is a quick summary for ${flightLabel}:
+
+- **Cabin & Price:** ${selectedFlight ? `${selectedFlight.cabin} · $${selectedFlight.price}` : 'Economy & Business options available'}
+- **Routing:** ${selectedFlight ? `${selectedFlight.duration} (${selectedFlight.stopLabel})` : 'Nonstop and 1-stop connections'}
+- **Refund Policy:** ${selectedFlight?.refundPolicy.label ?? 'Flexible options available'}
+
+Ask me about **baggage allowances**, **delay risk factors**, or **refund/change policies** for specific citations.`,
+    sources: [
+      {
+        id: 'src-gen-1',
+        title: 'AeroMind Travel Policy Knowledge Base',
+        section: 'Overview · Fare & Itinerary Guide',
+        score: 0.89,
+        snippet:
+          'AeroMind aggregates carrier fare rules, historical punctuality signals, and baggage tariffs into verified policy citations.',
+      },
+    ],
+  };
+}
+</file>
+
+<file path="frontend/src/types/index.ts">
+export type NavSection = 'bookings' | 'assistant' | 'status' | 'tickets';
+
+export type RightPanelTab = 'details' | 'assistant';
+
+export type CabinClass = 'Economy' | 'Business';
+
+export type DelayRiskLevel = 'low' | 'moderate' | 'elevated';
+
+export interface DelayRisk {
+  level: DelayRiskLevel;
+  probabilityPct: number;
+  label: string;
+  disclaimer: string;
+  modelVersion?: string;
+}
+
+export interface TimelineStop {
+  type: 'departure' | 'transit' | 'arrival';
+  time: string;
+  date: string;
+  iata: string;
+  city: string;
+  airport: string;
+  terminal?: string;
+  layoverDuration?: string;
+}
+
+export interface FlightAmenities {
+  carryOn: string;
+  checkedBag: string;
+  wifi: boolean;
+  meals: string;
+  power: boolean;
+}
+
+export interface Flight {
+  id: string;
+  airlineName: string;
+  airlineCode: string;
+  airlineColor: string;
+  flightNumber: string;
+  cabin: CabinClass;
+  departureTime: string;
+  departureIata: string;
+  departureCity: string;
+  arrivalTime: string;
+  arrivalIata: string;
+  arrivalCity: string;
+  duration: string;
+  stops: number;
+  stopLabel: string;
+  price: number;
+  currency: string;
+  date: string;
+  seatsAvailable?: number;
+  delayRisk: DelayRisk;
+  refundPolicy: {
+    label: string;
+    refundable: boolean;
+    details: string;
+  };
+  amenities: FlightAmenities;
+  timeline: TimelineStop[];
+}
+
+export interface FlightVerificationResult {
+  flightId: string;
+  available: boolean;
+  verifiedPrice: number;
+  currency: string;
+  seatsRemaining: number;
+  verifiedAt: string;
+  message: string;
+}
+
+export interface SearchParams {
+  from: string;
+  to: string;
+  departDate: string;
+  hasReturn: boolean;
+  returnDate: string;
+  passengers: number;
+  cabin: CabinClass;
+}
+
+export interface DateOption {
+  iso: string;
+  label: string;
+  dayName: string;
+  minPrice: number;
+}
+
+export interface RagSource {
+  id: string;
+  title: string;
+  section: string;
+  score: number;
+  snippet: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  sources?: RagSource[];
+  toolsUsed?: string[];
+}
+
+export interface ChatResponse {
+  session_id: string;
+  reply: string;
+  sources: RagSource[];
+  tools_used?: string[];
+}
+
+export interface FlightStatusItem {
+  flightNumber: string;
+  airlineName: string;
+  airlineCode: string;
+  route: string;
+  scheduledDeparture: string;
+  estimatedDeparture: string;
+  scheduledArrival: string;
+  gate: string;
+  terminal: string;
+  status: 'On Time' | 'Delayed' | 'Boarding' | 'Departed';
+  delayMinutes?: number;
+  aircraft: string;
+}
+
+export interface BookingRequest {
+  flightId: string;
+  passengerName: string;
+  passengerEmail: string;
+  passengerPhone: string;
+  seatPreference: 'Window' | 'Aisle' | 'Any';
+  passengersCount: number;
+}
+
+export interface TicketBooking {
+  bookingRef: string;
+  createdAt: string;
+  isTestBooking: boolean;
+  status?: string;
+  flight: Flight;
+  passengerName: string;
+  passengerEmail: string;
+  seatPreference: 'Window' | 'Aisle' | 'Any';
+  passengersCount: number;
+  totalPrice: number;
+}
+
+export interface ToastAlert {
+  id: string;
+  type: 'error' | 'success' | 'info';
+  message: string;
+}
+</file>
+
+<file path="frontend/src/index.css">
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #F8FAFC;
+    color: #0F172A;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+}
+
+/* Subtle custom scrollbars for panels */
+.thin-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #CBD5E1;
+  border-radius: 9999px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #94A3B8;
+}
+</file>
+
+<file path="frontend/src/main.tsx">
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import App from './App';
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>
+);
+</file>
+
+<file path="frontend/src/vite-env.d.ts">
+/// <reference types="vite/client" />
+</file>
+
+<file path="frontend/index.html">
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AeroMind — Intelligent Travel & Flight Workspace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#F8FAFC] text-slate-900 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+</file>
+
+<file path="frontend/postcss.config.js">
+export default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+}
+</file>
+
+<file path="frontend/README.md">
+# AeroMind Frontend
+
+Lightweight React + TypeScript + Tailwind CSS (Vite) travel dashboard designed for rapid iteration over a 10-day sprint.
+
+## Quick Start
+
+```bash
+npm install
+npm run dev
+```
+
+## Wiring Up FastAPI
+
+Set `VITE_API_BASE_URL` in `.env` (see `.env.example`), for example:
+
+```env
+VITE_API_BASE_URL=http://localhost:8000
+```
+
+All API calls live in [`src/services/api.ts`](src/services/api.ts):
+- `GET /api/flights/search` — flight search
+- `POST /api/delay/predict` — historical delay risk estimate
+- `GET /api/flights/status` — flight status lookup
+- `POST /api/bookings` — test booking creation
+- `POST /api/chat` — AeroMind AI chat (`session_id`, markdown reply, RAG sources)
+
+When `VITE_API_BASE_URL` is empty, built-in mock data is used so the UI works immediately out of the box.
+</file>
+
+<file path="frontend/tailwind.config.js">
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        brand: {
+          DEFAULT: '#0F6B5D',
+          hover: '#0C574B',
+          light: '#E6F2F0',
+          border: '#B8DDD6',
+        },
+        surface: '#F8FAFC',
+      },
+      fontFamily: {
+        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+      },
+    },
+  },
+  plugins: [],
+}
+</file>
+
+<file path="frontend/tsconfig.app.json">
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src"]
+}
+</file>
+
+<file path="frontend/tsconfig.app.tsbuildinfo">
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/chatbot/assistantpanel.tsx","./src/chatbot/markdownrenderer.tsx","./src/components/assistantpanel.tsx","./src/components/bookingmodal.tsx","./src/components/comparepanel.tsx","./src/components/datestrip.tsx","./src/components/errorboundary.tsx","./src/components/flightcard.tsx","./src/components/flightdetailspanel.tsx","./src/components/flightstatusview.tsx","./src/components/markdownrenderer.tsx","./src/components/myticketsview.tsx","./src/components/searchcard.tsx","./src/components/sidebar.tsx","./src/components/toastcontainer.tsx","./src/pages/bookingspage.tsx","./src/pages/flightstatuspage.tsx","./src/pages/myticketspage.tsx","./src/services/api.ts","./src/types/index.ts"],"version":"5.6.3"}
+</file>
+
+<file path="frontend/tsconfig.json">
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
+}
+</file>
+
+<file path="frontend/tsconfig.node.json">
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "strict": true
+  },
+  "include": ["vite.config.ts"]
+}
+</file>
+
+<file path="frontend/tsconfig.node.tsbuildinfo">
+{"root":["./vite.config.ts"],"version":"5.6.3"}
+</file>
+
+<file path="frontend/vite.config.ts">
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+})
+</file>
+
+<file path="notebooks/.gitkeep">
+
+</file>
+
+<file path="tests/.gitkeep">
+
+</file>
+
+<file path="tests/test_gemini.py">
+#to run--python -m pytest tests/test_gemini.py -v -s
+import sys
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# 1. Add backend path to Python
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+# 2. Load Gemini API key from the correct .env
+ENV_PATH = BACKEND_PATH / "app" / "api" / ".env"
+load_dotenv(ENV_PATH)
+
+# 3. Import Gemini client
+from app.agent.gemini_client import call_gemini
+
+
+# 4. Test Gemini integration
+def test_gemini_response():
+
+    messages = [
+        {
+            "role": "user",
+            "content": "Hello AeroMind! What can you do?"
+        }
+    ]
+
+    response = call_gemini(messages)
+
+    print("\nGemini response:")
+    print(response)
+
+    assert response is not None
+    assert len(str(response)) > 0
+</file>
+
+<file path="tests/test_graph.py">
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+#verify path present
+if not (BACKEND_PATH / "app" / "__init__.py").exists():
+    raise FileNotFoundError(
+        "Cannot find backend/app/__init__.py – make sure the package exists."
+    )
+#testing Langgraph
+from app.agent.graph import agent_graph
+
+initial_state = {
+    "messages": [
+        {
+            "role": "user",
+            "content": "Hello AeroMind, how can you help me?",
+            "tool_name": None,
+            "tool_args": None
+        }
+    ],
+
+    "current_intent": None,
+    "flight_details": {},
+    "tool_results": {},
+    "pending_tool": None,
+    "booking_status": None,
+    "error": None,
+    "tool_call": None
+}
+
+result = agent_graph.invoke(initial_state)
+
+print("\nFINAL STATE:")
+print(result)
+
+print("\nASSISTANT RESPONSE:")
+print(result["messages"][-1]["content"])
+</file>
+
+<file path="tests/test_state.py">
+#import /backend path
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+
+
+
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+
+from app.agent.state import ConversationState
+from langchain_core.messages import HumanMessage, AIMessage
+
+
+# Initialize conversation state
+state: ConversationState = {
+    "messages": [],
+    "current_intent": None,
+    "flight_details": {},
+    "tool_results": {},
+    "pending_tool": None,
+    "booking_status": None,
+    "error": None,
+    "tool_call": None
+}
+
+
+# Add user message
+state["messages"].append(
+    HumanMessage(content="Find flights from Delhi to Mumbai")
+)
+
+
+# Add assistant message
+state["messages"].append(
+    AIMessage(content="Sure! What date would you like to travel?")
+)
+
+
+print("\nConversation State:")
+print(state)
+
+
+# Check tool contracts
+from app.agent.tool_contracts import (
+    search_flights,
+    predict_delay,
+    book_flight
+)
+
+
+print("\nTool Contracts:")
+print(search_flights.__annotations__)
+print(predict_delay.__annotations__)
+print(book_flight.__annotations__)
+</file>
+
+<file path=".gitignore">
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Environment variables
+.env
+.env.*
+
+# Frontend
+node_modules/
+dist/
+
+# ML models and datasets
+*.pkl
+*.joblib
+*.h5
+*.keras
+*.csv
+
+# IDE
+.vscode/
+.idea/
+
+# System
+.DS_Store
+Thumbs.db
+</file>
+
+<file path="LICENSE">
+MIT License
+
+Copyright (c) 2026 Adil Niham
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</file>
+
+<file path="README.md">
+
+</file>
+
+<file path="requirements.txt">
+
+</file>
+
+<file path="backend/app/agent/graph.py">
+# ==========================================
+# HOW THIS LANGGRAPH WORKFLOW WORKS
+# ==========================================
+
+# LangGraph allows us to create an AI workflow using:
+#
+# - Nodes: Individual operations performed by the agent.
+# - Edges: Connections between different nodes.
+# - Conditional edges: Decide which node should execute next.
+# - State: Shared information passed between nodes.
+#
+# We are building the following graph:
+#
+#                 START
+#                   |
+#                   v
+#                 agent
+#                   |
+#                   |
+#          Does Gemini request a tool?
+#                   |
+#             Conditional Edge
+#                /      \
+#               /        \
+#          Tool Call    Normal Answer
+#              |             |
+#              v             v
+#            tools          END
+#              |
+#              |
+#              v
+#             agent
+#              |
+#              v
+#             END
+#
+# Explanation:
+# 1. The agent receives the user's message.
+# 2. Gemini analyses the request.
+# 3. If a tool is needed, the workflow routes to ToolNode.
+# 4. ToolNode executes the requested tool.
+# 5. The tool result is passed back to Gemini.
+# 6. Gemini generates a final response using the tool result.
+# 7. If no tool is needed, the workflow directly ends.
+
+
+#check gemini api load
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+## Locate project root
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+## Locate .env
+ENV_PATH = PROJECT_ROOT / "backend" / "app" / "api" / ".env"
+
+## Load environment variables
+load_dotenv(ENV_PATH)
+
+## Get API key
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+if not GEMINI_API_KEY:
+    raise ValueError("GEMINI_API_KEY missing from .env")
+
+from typing import Literal
+
+# ChatGoogleGenerativeAI connects our application to Google's Gemini model.
+from langchain_google_genai import ChatGoogleGenerativeAI
+
+# SystemMessage allows us to provide instructions to Gemini.
+from langchain_core.messages import SystemMessage
+
+# StateGraph is used to construct our workflow.
+# START represents the beginning of the workflow.
+# END represents the completion of the workflow.
+from langgraph.graph import StateGraph, START, END
+
+# ToolNode automatically executes tools requested by the LLM.
+# tools_condition checks whether the LLM response contains a tool call.
+from langgraph.prebuilt import ToolNode, tools_condition
+
+# MemorySaver stores conversation checkpoints in memory.
+from langgraph.checkpoint.memory import MemorySaver
+
+# Import our shared conversation state.
+from .state import ConversationState
+
+# Import the tools available to our AI agent.
+from .tools import tools
+
+
+# ==========================================
+# 1. INITIALIZE GEMINI
+# ==========================================
+
+# We initialize Google's Gemini model.
+#
+# model:
+# Specifies which Gemini model we want to use.
+#
+# temperature:
+# Controls the randomness of the model.
+# 0 means more consistent and predictable responses.
+
+llm = ChatGoogleGenerativeAI(
+    model="gemini-3.5-flash",
+    temperature=0
+)
+
+
+# Bind our available tools to Gemini.
+#
+# This tells Gemini which tools it can request.
+# Gemini does NOT execute these tools directly.
+# It only decides when a tool is needed and generates
+# the corresponding tool call with arguments.
+#
+# The actual execution happens inside ToolNode.
+
+llm_with_tools = llm.bind_tools(tools)
+
+
+# ==========================================
+# 2. SYSTEM PROMPT
+# ==========================================
+
+# System prompt defines the behaviour and responsibilities
+# of our AeroMind AI assistant.
+#
+# It provides instructions that guide Gemini's responses.
+#
+# These instructions help prevent the model from:
+# - Inventing flight information.
+# - Giving unsupported travel policies.
+# - Claiming a booking is confirmed without verification.
+#
+# It also tells Gemini when to request additional
+# information from the user.
+
+SYSTEM_PROMPT = """
+You are AeroMind, an intelligent flight assistant.
+
+Your responsibilities:
+1. Understand the user's travel request.
+2. Use available tools when external information is required.
+3. You may request multiple tools when necessary.
+4. Never invent flight details or travel policies.
+5. Use tool results as evidence for your answers.
+6. If required information is missing, ask the user.
+7. Never claim that a booking is confirmed unless
+   an actual booking service confirms it.
+"""
+
+
+# ==========================================
+# 3. AGENT NODE
+# ==========================================
+
+# This is the main AI node of our LangGraph workflow.
+#
+# Its responsibility is to:
+# 1. Receive the current conversation state.
+# 2. Extract conversation messages.
+# 3. Send the messages and system instructions to Gemini.
+# 4. Receive Gemini's response.
+#
+# Gemini can return either:
+# - A normal text response.
+# - A tool call requesting external information.
+#
+# The response is added to the shared state.
+
+def agent_node(state: ConversationState):
+
+    # Extract all previous conversation messages.
+    # This maintains the conversation context.
+    messages = state["messages"]
+
+    # Send the system prompt and conversation history to Gemini.
+    #
+    # llm_with_tools is used instead of the normal LLM
+    # because we want Gemini to have access to our tools.
+    #
+    # invoke() sends the request and waits for the response.
+
+    response = llm_with_tools.invoke(
+        [
+            SystemMessage(content=SYSTEM_PROMPT),
+            *messages
+        ]
+    )
+
+    # Return the response to LangGraph.
+    #
+    # "messages": [response]
+    # Adds Gemini's response to the messages state.
+    #
+    # "error": None
+    # Clears any previous error.
+    #
+    # Note: The actual state update behaviour depends
+    # on the reducers defined in ConversationState.
+
+    return {
+        "messages": [response],
+        "error": None
+    }
+
+
+# ==========================================
+# 4. TOOL EXECUTION NODE
+# ==========================================
+
+# ToolNode is a prebuilt LangGraph component.
+#
+# It automatically:
+# 1. Reads tool calls from the latest AIMessage.
+# 2. Identifies the requested tool.
+# 3. Extracts the tool arguments.
+# 4. Executes the corresponding Python function.
+# 5. Adds the tool result as a ToolMessage.
+#
+# We pass our imported tools list to ToolNode.
+#
+# This means we don't need to manually write
+# an if-else condition for every individual tool.
+
+tool_node = ToolNode(tools)
+
+
+# ==========================================
+# 5. BUILD WORKFLOW
+# ==========================================
+
+# This function creates and compiles our LangGraph workflow.
+#
+# StateGraph defines a graph that uses ConversationState
+# as its shared state structure.
+
+def build_graph():
+
+    # Create a new workflow using our conversation state.
+    workflow = StateGraph(ConversationState)
+
+    # Register our nodes in the workflow.
+    #
+    # "agent" -> Handles Gemini communication.
+    # "tools" -> Executes the requested Python tools.
+
+    workflow.add_node("agent", agent_node)
+    workflow.add_node("tools", tool_node)
+
+    # Define the starting point of the workflow.
+    #
+    # Every new graph execution starts from the agent node.
+
+    workflow.add_edge(START, "agent")
+
+    # Add conditional routing after the agent node.
+    #
+    # tools_condition examines the latest AI response.
+    #
+    # If Gemini requests a tool:
+    #     Route to "tools".
+    #
+    # If Gemini returns a normal answer:
+    #     Route to END.
+    #
+    # The mapping connects the routing decisions
+    # to their corresponding graph nodes.
+
+    workflow.add_conditional_edges(
+        "agent",
+        tools_condition,
+        {
+            "tools": "tools",
+            END: END
+        }
+    )
+
+    # After executing a tool, return to the agent.
+    #
+    # Why?
+    # Because the tool result alone is not necessarily
+    # the final answer.
+    #
+    # Gemini needs to analyse the tool result and generate
+    # a human-readable response.
+    #
+    # If Gemini requests another tool, the workflow
+    # can execute it again.
+    #
+    # If Gemini has enough information, it returns
+    # a normal response and the workflow ends.
+
+    workflow.add_edge("tools", "agent")
+
+    # ==========================================
+    # 6. ADD CONVERSATION MEMORY
+    # ==========================================
+
+    # MemorySaver stores graph checkpoints in memory.
+    #
+    # It allows the graph to preserve conversation state
+    # between executions when the same thread_id is used.
+    #
+    # Important:
+    # MemorySaver is in-memory storage.
+    # Data may be lost when the application restarts.
+    #
+    # For permanent storage, we can later use
+    # SQLite or PostgreSQL checkpointing.
+
+    memory = MemorySaver()
+
+    # Compile the workflow into an executable graph.
+    #
+    # checkpointer enables conversation checkpointing.
+    #
+    # The returned graph can now be invoked
+    # with user messages and a thread_id.
+
+    return workflow.compile(
+        checkpointer=memory
+    )
+
+
+# ==========================================
+# 7. COMPILE AND CREATE AGENT GRAPH
+# ==========================================
+
+# Build the workflow and store the compiled graph.
+#
+# Other parts of our application can import agent_graph
+# and invoke it to process user requests.
+
+agent_graph = build_graph()
+</file>
+
+<file path="backend/app/agent/state.py">
+# state --> A state is simply the current condition or progress of your
+# agent while completing a task.
+
+# TypedDict --> In agent frameworks like LangGraph, TypedDict defines
+# the schema of an agent's shared state as a typed dictionary with
+# fixed keys and value types.
+
+from typing import TypedDict, Dict, Any, Optional
+from langgraph.graph import MessagesState
+
+
+# ---------------------------------------------------------
+# 1. Message structure
+# ---------------------------------------------------------
+
+# Earlier, we created a custom Message TypedDict.
+# Now we use LangGraph's MessagesState, which manages messages
+# using LangChain message objects such as:
+# HumanMessage, AIMessage and ToolMessage.
+#
+# This is required for LangGraph's ToolNode and tools_condition
+# to work correctly.
+
+
+# ---------------------------------------------------------
+# 2. TypedDict for Flight Details
+# ---------------------------------------------------------
+
+class FlightDetails(TypedDict, total=False):
+    origin: str
+    destination: str
+    departure_date: str
+    passengers: int
+    return_date: Optional[str]
+    travel_class: Optional[str]
+
+
+# ---------------------------------------------------------
+# 3. TypedDict for Tool Call
+# ---------------------------------------------------------
+
+class ToolCall(TypedDict):
+    name: str
+    args: Dict[str, Any]
+
+
+# ---------------------------------------------------------
+# 4. Main LangGraph State
+# ---------------------------------------------------------
+
+# MessagesState already provides the messages field.
+# It also manages message updates using an internal reducer.
+#
+# We extend it with our custom agent-related fields.
+
+class ConversationState(MessagesState):
+    current_intent: Optional[str]
+    flight_details: FlightDetails
+    tool_results: Dict[str, Any]
+    pending_tool: Optional[str]
+    booking_status: Optional[str]
+    error: Optional[str]
+    tool_call: Optional[ToolCall]
+
+
+# ---------------------------------------------------------
+# 5. Helper function to add a message
+# ---------------------------------------------------------
+
+# Messages are now LangChain message objects.
+# LangGraph automatically combines new messages with
+# the existing conversation history.
+
+# Therefore, we no longer need the old add_message()
+# function that manually appended dictionary messages.
+</file>
+
+<file path="backend/app/agent/tools.py">
+from langchain_core.tools import tool
+
+
+@tool
+def search_flights(origin: str, destination: str, departure_date: str):
+    """Search for available flights between two cities."""
+    return {
+        "origin": origin,
+        "destination": destination,
+        "departure_date": departure_date,
+        "status": "Flight search tool connected"
+    }
+
+
+@tool
+def predict_delay(flight_number: str):
+    """Predict the possible delay for a flight."""
+    return {
+        "flight_number": flight_number,
+        "status": "Delay prediction tool connected"
+    }
+
+
+@tool
+def book_flight(flight_number: str, passenger_name: str):
+    """Book a selected flight for a passenger."""
+    return {
+        "flight_number": flight_number,
+        "passenger_name": passenger_name,
+        "status": "Booking tool connected"
+    }
+
+
+# Register all tools for LangGraph
+tools = [
+    search_flights,
+    predict_delay,
+    book_flight
+]
+</file>
+
+<file path="backend/app/api/check script.py">
+import os
+import requests
+from dotenv import load_dotenv
+
+#for api use these variables
+#GEMINI_API_KEY--->LLM API
+#AVIATIONSTACK_API_KEY--->Flight API
+#SUPABASE_KEY--->Database API
+
+
+def list_gemini_models():
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        print("Gemini: Missing GEMINI_API_KEY")
+        return
+
+    url = "https://generativelanguage.googleapis.com/v1beta/models"
+    r = requests.get(url, params={"key": api_key}, timeout=10)
+    print("List models status:", r.status_code)
+    if r.status_code == 200:
+        for m in r.json().get("models", []):
+            if "generateContent" in m.get("supportedGenerationMethods", []):
+                print(" -", m.get("name"))
+    else:
+        print("List models response:", r.text)
+
+def check_gemini(model_name: str = "gemini-3.5-flash-lite"):
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        print("Gemini: Missing GEMINI_API_KEY")
+        return
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+    headers = {"Content-Type": "application/json"}
+    payload = {"contents": [{"role": "user", "parts": [{"text": "Hello"}]}]}
+
+    try:
+        r = requests.post(f"{url}?key={api_key}", json=payload, headers=headers, timeout=10)
+        print("Gemini status:", r.status_code)
+        if r.status_code != 200:
+            print("Gemini response:", r.text)
+    except requests.RequestException as e:
+        print("Gemini error:", e)
+
+
+# def check_amadeus():
+#     client_id = os.getenv("AMADEUS_CLIENT_ID")
+#     client_secret = os.getenv("AMADEUS_CLIENT_SECRET")
+#     if not (client_id and client_secret):
+#         print("Amadeus: Missing AMADEUS_CLIENT_ID or AMADEUS_CLIENT_SECRET")
+#         return
+
+#     url = "https://test.api.amadeus.com/v1/security/oauth2/token"
+#     headers = {"Content-Type": "application/x-www-form-urlencoded"}
+#     data = {
+#         "grant_type": "client_credentials",
+#         "client_id": client_id,
+#         "client_secret": client_secret,
+#     }
+
+#     try:
+#         r = requests.post(url, headers=headers, data=data, timeout=10)
+#         print("Amadeus status:", r.status_code)
+#     except requests.RequestException as e:
+#         print("Amadeus error:", e)
+
+
+def check_aviationstack():
+    api_key = os.getenv("AVIATIONSTACK_API_KEY")
+    if not api_key:
+        print("Aviationstack: Missing AVIATIONSTACK_API_KEY")
+        return
+
+    # Note: Free tier on Aviationstack typically requires HTTP rather than HTTPS
+    url = "http://api.aviationstack.com/v1/flights"
+    params = {"access_key": api_key, "limit": 1}
+
+    try:
+        r = requests.get(url, params=params, timeout=10)
+        print("Aviationstack status:", r.status_code)
+    except requests.RequestException as e:
+        print("Aviationstack error:", e)
+
+
+def check_supabase():
+    supabase_url = os.getenv("SUPABASE_URL")
+    supabase_key = os.getenv("SUPABASE_KEY")
+    table_name = os.getenv("SUPABASE_TEST_TABLE", "users")
+    if not (supabase_url and supabase_key):
+        print("Supabase: Missing SUPABASE_URL or SUPABASE_KEY")
+        return
+
+    url = f"{supabase_url.rstrip('/')}/rest/v1/{table_name}"
+    headers = {
+        "apikey": supabase_key,
+        "Authorization": f"Bearer {supabase_key}",
+    }
+    params = {"select": "*", "limit": 1}
+
+    try:
+        r = requests.get(url, headers=headers, params=params, timeout=10)
+        print("Supabase status:", r.status_code)
+        if r.status_code != 200:
+            print("Supabase response:", r.text)
+    except requests.RequestException as e:
+        print("Supabase error:", e)
+
+
+if __name__ == "__main__":
+    load_dotenv()
+    list_gemini_models()
+    check_gemini()
+
+    #check_amadeus()
+    check_aviationstack()
+    check_supabase()
+</file>
+
+<file path="frontend/src/App.tsx">
+import { useEffect, useState } from 'react';
+import {
+  BookingRequest,
+  ChatMessage,
+  Flight,
+  NavSection,
+  RightPanelTab,
+  SearchParams,
+  TicketBooking,
+  ToastAlert,
+} from './types';
+import {
+  DATE_STRIP_OPTIONS,
+  createBooking,
+  searchFlights,
+  sendChatMessage,
+} from './services/api';
+import { Sidebar } from './components/Sidebar';
+import { FlightDetailsPanel } from './components/FlightDetailsPanel';
+import { BookingModal } from './components/BookingModal';
+import { ToastContainer } from './components/ToastContainer';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AssistantPanel } from './chatbot/AssistantPanel';
+import { BookingsPage } from './pages/BookingsPage';
+import { FlightStatusPage } from './pages/FlightStatusPage';
+import { MyTicketsPage } from './pages/MyTicketsPage';
+
+function createSessionId(): string {
+  return `sess_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function formatTimeNow(): string {
+  return new Date().toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+const INITIAL_ASSISTANT_MESSAGE: ChatMessage = {
+  id: 'welcome-msg',
+  role: 'assistant',
+  content:
+    'Hi! I am **AeroMind AI**. Select any flight or ask me about baggage rules, historical delay risk, or refund policies.',
+  timestamp: 'Now',
+};
+
+export function App() {
+  const [activeNav, setActiveNav] = useState<NavSection>('bookings');
+  const [rightTab, setRightTab] = useState<RightPanelTab>('details');
+  const [aiFocusTrigger, setAiFocusTrigger] = useState(0);
+
+  // Search, flights & comparison state
+  const [searchParams, setSearchParams] = useState<SearchParams>({
+    from: 'New York (JFK)',
+    to: 'London (LHR)',
+    departDate: DATE_STRIP_OPTIONS[0].iso,
+    hasReturn: false,
+    returnDate: DATE_STRIP_OPTIONS[4].iso,
+    passengers: 1,
+    cabin: 'Economy',
+  });
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [selectedFlight, setSelectedFlight] = useState<Flight | null>(null);
+  const [comparedFlights, setComparedFlights] = useState<Flight[]>([]);
+  const [flightsLoading, setFlightsLoading] = useState(true);
+  const [flightsError, setFlightsError] = useState<string | null>(null);
+
+  // Booking modal & tickets state
+  const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [tickets, setTickets] = useState<TicketBooking[]>([]);
+
+  // AI chat state
+  const [sessionId, setSessionId] = useState<string>(() => createSessionId());
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    INITIAL_ASSISTANT_MESSAGE,
+  ]);
+  const [chatLoading, setChatLoading] = useState(false);
+
+  // Toast alerts
+  const [toasts, setToasts] = useState<ToastAlert[]>([]);
+
+  const pushToast = (type: ToastAlert['type'], message: string) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev, { id, type, message }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  };
+
+  const dismissToast = (id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const runFlightSearch = async (paramsToUse: SearchParams) => {
+    setFlightsLoading(true);
+    setFlightsError(null);
+    try {
+      const results = await searchFlights(paramsToUse);
+      setFlights(results);
+      setComparedFlights([]);
+      setSelectedFlight((prev) => {
+        if (!results.length) return null;
+        return results.find((f) => f.id === prev?.id) ?? results[0];
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to fetch flights. Please try again.';
+      setFlightsError(msg);
+      pushToast('error', msg);
+    } finally {
+      setFlightsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void runFlightSearch(searchParams);
+    // Initial load only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSelectNav = (nav: NavSection) => {
+    setActiveNav(nav);
+    if (nav === 'assistant') {
+      setRightTab('assistant');
+      setAiFocusTrigger((c) => c + 1);
+    }
+  };
+
+  const handleOpenAiAssistant = () => {
+    setRightTab('assistant');
+    setAiFocusTrigger((c) => c + 1);
+  };
+
+  const handleSwapAirports = () => {
+    setSearchParams((prev) => ({
+      ...prev,
+      from: prev.to,
+      to: prev.from,
+    }));
+  };
+
+  const handleSelectDate = (isoDate: string) => {
+    const nextParams = { ...searchParams, departDate: isoDate };
+    setSearchParams(nextParams);
+    void runFlightSearch(nextParams);
+  };
+
+  const handleSelectFlight = (flight: Flight) => {
+    setSelectedFlight(flight);
+    setRightTab('details');
+  };
+
+  const handleToggleCompare = (flight: Flight) => {
+    setComparedFlights((prev) => {
+      if (prev.some((f) => f.id === flight.id)) {
+        return prev.filter((f) => f.id !== flight.id);
+      }
+      if (prev.length >= 3) {
+        pushToast('info', 'You can compare up to 3 flights at a time.');
+        return prev;
+      }
+      return [...prev, flight];
+    });
+  };
+
+  const handleConfirmBooking = async (
+    flight: Flight,
+    payload: BookingRequest
+  ): Promise<TicketBooking> => {
+    const ticket = await createBooking(flight, payload);
+    setTickets((prev) => [ticket, ...prev]);
+    pushToast(
+      'success',
+      `Test Booking ${ticket.bookingRef} confirmed and added to My Tickets.`
+    );
+    return ticket;
+  };
+
+  const handleSendChat = async (text: string) => {
+    const userMsg: ChatMessage = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      content: text,
+      timestamp: formatTimeNow(),
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setChatLoading(true);
+
+    try {
+      const res = await sendChatMessage(text, sessionId, selectedFlight);
+      if (res.session_id && res.session_id !== sessionId) {
+        setSessionId(res.session_id);
+      }
+      const assistantMsg: ChatMessage = {
+        id: `ai-${Date.now()}`,
+        role: 'assistant',
+        content: res.reply,
+        timestamp: formatTimeNow(),
+        sources: res.sources,
+        toolsUsed: res.tools_used,
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'AeroMind AI failed to respond. Please try again.';
+      pushToast('error', msg);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          role: 'assistant',
+          content: `**Connection notice:** ${msg}`,
+          timestamp: formatTimeNow(),
+        },
+      ]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const handleResetSession = () => {
+    setSessionId(createSessionId());
+    setMessages([INITIAL_ASSISTANT_MESSAGE]);
+    pushToast('info', 'Started a fresh AeroMind AI session.');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 lg:flex lg:h-screen lg:overflow-hidden">
+      {/* 1. Left Sidebar */}
+      <Sidebar
+        activeNav={activeNav}
+        ticketCount={tickets.length}
+        onSelectNav={handleSelectNav}
+        onOpenAiAssistant={handleOpenAiAssistant}
+      />
+
+      {/* 2. Center Workspace */}
+      <main className="thin-scrollbar flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6">
+        <div className="mx-auto max-w-3xl space-y-4">
+          <ErrorBoundary fallbackTitle="Unable to render this workspace view">
+            {activeNav === 'status' ? (
+              <FlightStatusPage onError={(msg) => pushToast('error', msg)} />
+            ) : activeNav === 'tickets' ? (
+              <MyTicketsPage
+                tickets={tickets}
+                onGoToBookings={() => setActiveNav('bookings')}
+              />
+            ) : (
+              <BookingsPage
+                searchParams={searchParams}
+                flights={flights}
+                selectedFlight={selectedFlight}
+                comparedFlights={comparedFlights}
+                flightsLoading={flightsLoading}
+                flightsError={flightsError}
+                onSearchParamsChange={setSearchParams}
+                onSwapAirports={handleSwapAirports}
+                onSearch={() => void runFlightSearch(searchParams)}
+                onSelectDate={handleSelectDate}
+                onSelectFlight={handleSelectFlight}
+                onToggleCompare={handleToggleCompare}
+                onRemoveCompare={(id) =>
+                  setComparedFlights((prev) => prev.filter((f) => f.id !== id))
+                }
+                onClearCompare={() => setComparedFlights([])}
+              />
+            )}
+          </ErrorBoundary>
+        </div>
+      </main>
+
+      {/* 3. Right Panel (Flight Details & AeroMind AI Chat) */}
+      <aside className="flex h-[620px] w-full flex-col border-t border-slate-200/80 bg-white lg:h-full lg:w-[370px] lg:shrink-0 lg:border-l lg:border-t-0 xl:w-[400px]">
+        <div className="border-b border-slate-200/80 p-3">
+          <div className="grid grid-cols-2 rounded-xl bg-[#F8FAFC] p-1">
+            <button
+              type="button"
+              onClick={() => setRightTab('details')}
+              className={`rounded-lg py-2 text-xs font-semibold transition ${
+                rightTab === 'details'
+                  ? 'bg-[#0F6B5D] text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Flight Details
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('assistant')}
+              className={`rounded-lg py-2 text-xs font-semibold transition ${
+                rightTab === 'assistant'
+                  ? 'bg-[#0F6B5D] text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              AI Assistant
+            </button>
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1">
+          <ErrorBoundary fallbackTitle="Right panel error">
+            {rightTab === 'details' ? (
+              <FlightDetailsPanel
+                flight={selectedFlight}
+                passengers={searchParams.passengers}
+                onChooseFlight={() => setBookingModalOpen(true)}
+              />
+            ) : (
+              <AssistantPanel
+                messages={messages}
+                sessionId={sessionId}
+                isLoading={chatLoading}
+                selectedFlight={selectedFlight}
+                focusTrigger={aiFocusTrigger}
+                onSendMessage={(text) => void handleSendChat(text)}
+                onResetSession={handleResetSession}
+              />
+            )}
+          </ErrorBoundary>
+        </div>
+      </aside>
+
+      {/* Booking Confirmation Modal (Test Booking) */}
+      <BookingModal
+        flight={selectedFlight}
+        passengersCount={searchParams.passengers}
+        isOpen={bookingModalOpen}
+        onClose={() => setBookingModalOpen(false)}
+        onConfirmBooking={handleConfirmBooking}
+      />
+
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+    </div>
+  );
+}
+
+export default App;
+</file>
+
+<file path="frontend/package.json">
+{
+  "name": "aeromind-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.16",
+    "typescript": "~5.6.2",
+    "vite": "^6.0.3"
+  }
+}
+</file>
+
+</files>
