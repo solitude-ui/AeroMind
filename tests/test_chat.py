@@ -1,0 +1,37 @@
+from fastapi.testclient import TestClient
+from unittest.mock import patch
+
+from app.main import app
+
+
+client = TestClient(app)
+
+
+def test_chat_endpoint():
+
+    # Mock the LangGraph response
+    with patch(
+        "app.routes.chat.agent_graph.invoke"
+    ) as mock_agent:
+
+        mock_agent.return_value = {
+            "messages": [
+                type(
+                    "Message",
+                    (),
+                    {"content": "What date would you like to travel?"}
+                )()
+            ]
+        }
+
+        response = client.post(
+            "/api/chat",
+            json={
+                "session_id": "test_user_001",
+                "message": "Find flights from Delhi to Mumbai"
+            }
+        )
+
+        assert response.status_code == 200
+        assert response.json()["session_id"] == "test_user_001"
+        assert "date" in response.json()["reply"].lower()

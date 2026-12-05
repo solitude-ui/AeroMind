@@ -1,0 +1,46 @@
+feat(agent): implement LangGraph orchestration and FastAPI chat endpoint
+
+Complete the Day 4 Agentic AI setup and Day 5 chat API implementation for the AeroMind Flight Booking Agent.
+
+### Day 4 — Gemini and LangGraph integration
+- Integrated Gemini LLM with the LangGraph agent workflow.
+- Configured the LLM to support tool calling using `bind_tools()`.
+- Implemented the agent node to process conversation messages.
+- Added ToolNode to execute registered agent tools.
+- Configured conditional routing to execute tools when requested by the LLM.
+- Connected the tool execution node back to the agent for follow-up reasoning.
+- Defined ConversationState using LangGraph MessagesState.
+- Used LangChain message objects such as HumanMessage, AIMessage and ToolMessage.
+- Added MemorySaver as the graph checkpointer to maintain conversation history.
+- Configured thread_id during graph invocation to identify individual conversations.
+- Fixed message content access and Gemini response formatting issues.
+
+### Day 5 — FastAPI chat endpoint
+- Implemented the chat route using FastAPI APIRouter.
+- Added POST /api/chat to expose the LangGraph agent through the backend API.
+- Integrated ChatRequest and ChatResponse schemas for structured request and response handling.
+- Connected the incoming session_id to LangGraph's configurable thread_id.
+- Passed user messages to the graph using HumanMessage.
+- Extracted the final assistant response from the graph execution result.
+- Added HTTPException handling for agent-processing failures.
+- Tested the chat endpoint and received successful HTTP 200 responses.
+
+### Tool integration status
+- Registered placeholder tools for flight search, delay prediction and flight booking.
+- Enabled initial agent tool-selection and execution testing without depending on external service APIs.
+- Kept real flight API and booking integration pending the availability of Member 3's API contracts.
+- Real delay prediction integration remains dependent on Member 4's inference API.
+
+### Testing and verification
+- Verified that the chat endpoint returns the expected session_id, reply and status fields.
+- Observed successful HTTP 200 responses during API testing.
+- Encountered an HTTP 422 validation response during testing; the corresponding invalid request still requires inspection.
+- Same-session conversation memory and the complete pytest suite remain to be verified.
+
+### Implementation notes
+- Used LangGraph MemorySaver for process-level conversation persistence.
+- Reused the existing FastAPI application rather than introducing a separate application instance.
+- Kept the implementation aligned with Member 2's Agentic AI responsibilities.
+
+Scope: AeroMind Member 2 — Agentic AI Engineer
+Sprint progress: Day 4 and Day 5

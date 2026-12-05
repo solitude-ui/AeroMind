@@ -34,10 +34,45 @@ initial_state = {
     "tool_call": None
 }
 
-result = agent_graph.invoke(initial_state)
+# Same thread ID = same conversation
+config = {
+    "configurable": {
+        "thread_id": "test_user_001"
+    }
+}
 
-print("\nFINAL STATE:")
-print(result)
+# Execute the graph with conversation configuration
+result = agent_graph.invoke(
+    initial_state,
+    config=config
+)
 
-print("\nASSISTANT RESPONSE:")
-print(result["messages"][-1]["content"])
+# Execute the LangGraph workflow
+result = agent_graph.invoke(
+    initial_state,
+    config=config
+)
+
+#Langchain libraries
+from langchain_core.messages import HumanMessage, AIMessage
+# Display only the text conversation
+print("\n========== AEROMIND CONVERSATION ==========\n")
+
+for message in result["messages"]:
+
+    if isinstance(message, HumanMessage):
+        print(f"USER: {message.content}\n")
+
+    elif isinstance(message, AIMessage):
+
+        # Display only normal text responses
+        if isinstance(message.content, str):
+            print(f"AEROMIND: {message.content}\n")
+
+        # Handle Gemini responses containing text blocks
+        elif isinstance(message.content, list):
+            for block in message.content:
+                if isinstance(block, dict) and block.get("type") == "text":
+                    print(f"AEROMIND: {block['text']}\n")
+
+print("===========================================\n")

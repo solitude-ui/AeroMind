@@ -54,7 +54,7 @@ class ToolCall(TypedDict):
 #
 # We extend it with our custom agent-related fields.
 
-class ConversationState(MessagesState):
+class ConversationState(MessagesState,total=False):
     current_intent: Optional[str]
     flight_details: FlightDetails
     tool_results: Dict[str, Any]
