@@ -1,67 +1,143 @@
-#to run--python -m pytest tests/test_multistep.py -v -s
-import sys
-import os
-from pathlib import Path
+# pytest test that checks whether the agent can:
+# 1. Receive a request requiring multiple tools.
+# 2. Select search_flights and predict_delay.
+# 3. Execute both tools through LangGraph's ToolNode.
+# 4. Pass the tool results back to Gemini.
+# 5. Generate a final response.
 
-from dotenv import load_dotenv
-#add path 
+
+# To run:
+# python -m pytest tests/test_multistep.py -v -s
+
+import sys
+from pathlib import Path
+import importlib
+
+from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
+
+
+# ==========================================
+# 1. BACKEND PATH SETUP
+# ==========================================
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_PATH = PROJECT_ROOT / "backend"
 
 sys.path.insert(0, str(BACKEND_PATH))
 
-#verify path present
+# Verify backend path is present
 if not (BACKEND_PATH / "app" / "__init__.py").exists():
-    raise FileNotFoundError(
-        "Cannot find backend/app/__init__.py – make sure the package exists."
+    raise FileNotFoundError("Backend app folder not found!")
+
+
+# ==========================================
+# 2. IMPORT GRAPH
+# ==========================================
+
+graph_module = importlib.import_module("app.agent.graph")
+
+agent_graph = graph_module.agent_graph
+
+
+# ==========================================
+# 3. MOCK GEMINI RESPONSE
+# ==========================================
+
+class MockGemini:
+
+    def __init__(self, responses):
+        self.responses = responses
+
+    def invoke(self, messages):
+        # Return the next predefined Gemini response
+        return self.responses.pop(0)
+
+
+# ==========================================
+# 4. TEST MULTI-TOOL EXECUTION
+# ==========================================
+
+def test_multiple_tools_execution(monkeypatch):
+
+    # First Gemini response requests two tools
+    tool_response = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "search_flights",
+                "args": {
+                    "origin": "Delhi",
+                    "destination": "Mumbai",
+                    "departure_date": "2027-01-15"
+                },
+                "id": "flight_call_001",
+                "type": "tool_call"
+            },
+            {
+                "name": "predict_delay",
+                "args": {
+                    "flight_number": "AI202"
+                },
+                "id": "delay_call_001",
+                "type": "tool_call"
+            }
+        ]
     )
 
+    # Second Gemini response is the final answer
+    final_response = AIMessage(
+        content="Flight search and delay prediction have been completed."
+    )
 
-#import Libraries
-from langchain_core.messages import HumanMessage
+    # Replace the real Gemini model with our mock
+    mock_gemini = MockGemini([
+        tool_response,
+        final_response
+    ])
 
-from app.agent.graph import agent_graph
+    monkeypatch.setattr(
+        graph_module,
+        "llm_with_tools",
+        mock_gemini
+    )
 
-
-config = {
-    "configurable": {
-        "thread_id": "multistep_test_001"
-    }
-}
-
-result = agent_graph.invoke(
-    {
-        "messages": [
-            HumanMessage(
-                content=(
-                    "Find flights from Delhi to Mumbai "
-                    "on 2026-12-15 and also tell me "
-                    "the baggage allowance."
+    # Invoke the graph
+    result = agent_graph.invoke(
+        {
+            "messages": [
+                HumanMessage(
+                    content=(
+                        "Find flights from Delhi to Mumbai on "
+                        "January 15, 2027, and predict the delay "
+                        "for flight AI202."
+                    )
                 )
-            )
-        ],
-        "current_intent": None,
-        "flight_details": {},
-        "tool_results": {},
-        "pending_tool": None,
-        "booking_status": None,
-        "error": None
-    },
-    config=config
-)
+            ]
+        },
+        config={
+            "configurable": {
+                "thread_id": "test_multistep_001"
+            }
+        }
+    )
 
+    messages = result["messages"]
 
-print("\nFINAL ANSWER:")
+    # Collect executed tool messages
+    executed_tools = [
+        message.name
+        for message in messages
+        if isinstance(message, ToolMessage)
+    ]
 
-print(result["messages"][-1].content)
+    # Verify both tools were executed
+    assert "search_flights" in executed_tools
+    assert "predict_delay" in executed_tools
 
+    # Verify the final assistant response
+    assert isinstance(messages[-1], AIMessage)
+    assert "completed" in messages[-1].content.lower()
 
-print("\nEXECUTION HISTORY:")
+    print("\nExecuted tools:", executed_tools)
+    print("Final response:", messages[-1].content)
 
-for message in result["messages"]:
-    print("\nTYPE:", message.type)
-    print("CONTENT:", message.content)
-
-    if hasattr(message, "tool_calls"):
-        if message.tool_calls:
-            print("TOOL CALLS:", message.tool_calls)
