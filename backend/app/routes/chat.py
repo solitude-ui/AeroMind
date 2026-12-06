@@ -5,38 +5,50 @@
 from fastapi import APIRouter, HTTPException
 from langchain_core.messages import HumanMessage
 
-from app.schemas.chat import ChatRequest, ChatResponse
 from app.agent.graph import agent_graph
+from app.schemas.chat import ChatRequest, ChatResponse
 
-
+# Create a router to group chat-related API endpoints
 router = APIRouter()
 
 
 @router.post("/chat", response_model=ChatResponse)
-def chat(request: ChatRequest):
+def chat(request: ChatRequest) -> ChatResponse:
+    """Handle a user chat message and return the agent's reply."""
+
+    # 1. Check that session_id and message are not blank
+    if not request.session_id.strip():
+        raise HTTPException(status_code=400, detail="session_id cannot be empty.")
+
+    if not request.message.strip():
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
 
     try:
-        # Same session ID maintains the same conversation
+        # 2. Use session_id as thread_id so LangGraph remembers past messages
         config = {
             "configurable": {
                 "thread_id": request.session_id
             }
         }
 
-        # Send user message to LangGraph
+        # 3. Send the user's message to the LangGraph agent
         result = agent_graph.invoke(
             {
                 "messages": [
                     HumanMessage(content=request.message)
                 ]
             },
-            config=config
+            config=config,
         )
 
-        # Get the final assistant response
-        last_message = result["messages"][-1]
-        reply = last_message.content
-        # Convert structured content into a readable string if necessary
+        # 4. Get the last message from the conversation (the assistant's reply)
+        messages = result.get("messages", [])
+        if not messages:
+            raise HTTPException(status_code=500, detail="Agent returned no messages.")
+
+        reply = messages[-1].content
+
+        # 5. If the reply is a list of content blocks, join all text parts into one string
         if isinstance(reply, list):
             reply = " ".join(
                 block["text"]
@@ -44,14 +56,20 @@ def chat(request: ChatRequest):
                 if isinstance(block, dict) and "text" in block
             )
 
+        # 6. Return the formatted response to the client
         return ChatResponse(
             session_id=request.session_id,
             reply=reply,
-            status="success"
+            status="success",
         )
 
-    except Exception as e:
+    except HTTPException:
+        # Keep intentional HTTP errors (like 400 or 500 above) unchanged
+        raise
+
+    except Exception as error:
+        # Catch any unexpected error and return a clean 500 API error
         raise HTTPException(
             status_code=500,
-            detail=f"Agent processing failed: {str(e)}"
+            detail=f"Agent processing failed: {error}",
         )

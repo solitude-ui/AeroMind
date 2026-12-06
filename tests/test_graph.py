@@ -1,78 +1,173 @@
 
+# To run:
+# python -m pytest tests/test_graph.py -v -s
+
 import sys
 from pathlib import Path
 
+from unittest.mock import patch
+
+import pytest
+
+# ==========================================
+# 1. ADD BACKEND PATH
+# ==========================================
+
+# Get the project root directory.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_PATH = PROJECT_ROOT / "backend"
 
+# Add backend to Python path.
 sys.path.insert(0, str(BACKEND_PATH))
 
-#verify path present
+# Verify backend application exists.
 if not (BACKEND_PATH / "app" / "__init__.py").exists():
     raise FileNotFoundError(
-        "Cannot find backend/app/__init__.py – make sure the package exists."
+        "Cannot find backend/app/__init__.py"
     )
-#testing Langgraph
-from app.agent.graph import agent_graph
 
-initial_state = {
-    "messages": [
-        {
-            "role": "user",
-            "content": "Hello AeroMind, how can you help me?",
-            "tool_name": None,
-            "tool_args": None
-        }
-    ],
 
-    "current_intent": None,
-    "flight_details": {},
-    "tool_results": {},
-    "pending_tool": None,
-    "booking_status": None,
-    "error": None,
-    "tool_call": None
-}
+# ==========================================
+# 2. IMPORT REQUIRED MODULES
+# ==========================================
 
-# Same thread ID = same conversation
-config = {
-    "configurable": {
-        "thread_id": "test_user_001"
-    }
-}
-
-# Execute the graph with conversation configuration
-result = agent_graph.invoke(
-    initial_state,
-    config=config
-)
-
-# Execute the LangGraph workflow
-result = agent_graph.invoke(
-    initial_state,
-    config=config
-)
-
-#Langchain libraries
 from langchain_core.messages import HumanMessage, AIMessage
-# Display only the text conversation
-print("\n========== AEROMIND CONVERSATION ==========\n")
 
-for message in result["messages"]:
+from app.agent import graph as graph_module
+from app.agent.graph import agent_graph, validate_tool_request
 
-    if isinstance(message, HumanMessage):
-        print(f"USER: {message.content}\n")
+# ==========================================
+# 3. CREATE MOCK GEMINI MODEL
+# ==========================================
 
-    elif isinstance(message, AIMessage):
+class MockGemini:
+    """Mock Gemini model for testing without API calls."""
 
-        # Display only normal text responses
-        if isinstance(message.content, str):
-            print(f"AEROMIND: {message.content}\n")
+    def __init__(self, response):
+        self.response = response
 
-        # Handle Gemini responses containing text blocks
-        elif isinstance(message.content, list):
-            for block in message.content:
-                if isinstance(block, dict) and block.get("type") == "text":
-                    print(f"AEROMIND: {block['text']}\n")
+    def invoke(self, messages):
+        return self.response
+# ==========================================
+# 4. TEST NORMAL AGENT RESPONSE
+# ==========================================
 
-print("===========================================\n")
+def test_graph_normal_response(monkeypatch):
+
+    # Mock Gemini response without requesting any tools.
+    mock_gemini = MockGemini(
+        AIMessage(
+            content="Hello! I am AeroMind. How can I help you?"
+        )
+    )
+
+    # Replace the original Gemini model with the mock.
+    monkeypatch.setattr(
+        graph_module,
+        "llm_with_tools",
+        mock_gemini
+    )
+
+    result = agent_graph.invoke(
+        {
+            "messages": [
+                HumanMessage(content="Hello AeroMind!")
+            ]
+        },
+        config={
+            "configurable": {
+                "thread_id": "test_graph_normal"
+            }
+        }
+    )
+
+    final_message = result["messages"][-1]
+
+    assert isinstance(final_message, AIMessage)
+    assert "AeroMind" in final_message.content
+
+
+# ==========================================
+# 5. TEST MISSING FLIGHT DETAILS
+# ==========================================
+
+def test_graph_missing_flight_details(monkeypatch):
+
+    # Mock Gemini requesting flight search
+    # without providing all required details.
+    mock_gemini = MockGemini(
+        AIMessage(
+            content="",
+            tool_calls=[
+                {
+                    "name": "search_flights",
+                    "args": {
+                        "origin": "Delhi"
+                    },
+                    "id": "call_001",
+                    "type": "tool_call"
+                }
+            ]
+        )
+    )
+
+    # Replace the original Gemini model with the mock.
+    monkeypatch.setattr(
+        graph_module,
+        "llm_with_tools",
+        mock_gemini
+    )
+
+    result = agent_graph.invoke(
+        {
+            "messages": [
+                HumanMessage(
+                    content="Find flights from Delhi."
+                )
+            ]
+        },
+        config={
+            "configurable": {
+                "thread_id": "test_graph_missing"
+            }
+        }
+    )
+
+    final_message = result["messages"][-1]
+
+    assert isinstance(final_message, AIMessage)
+    assert "Where would you like to travel?" in final_message.content
+
+
+# ==========================================
+# 5. TEST VALID FLIGHT DETAILS
+# ==========================================
+
+def test_validate_complete_flight_details():
+
+    # Create an AIMessage containing all required flight details.
+    state = {
+        "messages": [
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "search_flights",
+                        "args": {
+                            "origin": "Delhi",
+                            "destination": "Mumbai",
+                            "departure_date": "2026-12-15"
+                        },
+                        "id": "call_002",
+                        "type": "tool_call"
+                    }
+                ]
+            )
+        ]
+    }
+
+    # Validate the tool request.
+    result = validate_tool_request(state)
+
+    # Verify that no clarification is required.
+    assert result == {}
