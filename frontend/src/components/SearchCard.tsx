@@ -119,6 +119,15 @@ const AIRPORTS: Airport[] = [
 
 const MAX_PASSENGERS = 9;
 
+// Format today's date using the user's local timezone (not UTC).
+const getTodayLocalDate = () => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 const airportLabel = (airport: Airport) =>
   `${airport.city} (${airport.code})`;
 
@@ -177,9 +186,23 @@ const AirportSelect: React.FC<AirportSelectProps> = ({
       Math.min(288, showBelow ? spaceBelow : spaceAbove)
     );
 
+    // The dropdown needs more room than the airport input so city names,
+    // departure counts, and airport codes never overlap or create a
+    // horizontal scrollbar. Keep it inside the viewport on smaller screens.
+    const viewportPadding = 8;
+    const desiredWidth = Math.max(rect.width, 280);
+    const width = Math.min(
+      desiredWidth,
+      Math.max(220, window.innerWidth - viewportPadding * 2)
+    );
+    const left = Math.min(
+      Math.max(viewportPadding, rect.left),
+      window.innerWidth - width - viewportPadding
+    );
+
     setDropdownPosition({
-      left: rect.left,
-      width: rect.width,
+      left,
+      width,
       maxHeight,
       top: showBelow
         ? rect.bottom + 8
@@ -292,7 +315,7 @@ const AirportSelect: React.FC<AirportSelectProps> = ({
               maxHeight: dropdownPosition.maxHeight,
               zIndex: 999999,
             }}
-            className="overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl"
+            className="overflow-x-hidden overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl"
           >
             <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Indian Airports
@@ -305,18 +328,18 @@ const AirportSelect: React.FC<AirportSelectProps> = ({
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => selectAirport(airport)}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left transition hover:bg-emerald-50"
+                  className="flex w-full min-w-0 items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition hover:bg-emerald-50"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-800">
                       {airport.city}
                     </p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="truncate text-[11px] text-slate-400">
                       {airport.originFlights.toLocaleString()} departures
                     </p>
                   </div>
 
-                  <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-bold text-[#0F6B5D]">
+                  <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-bold text-[#0F6B5D]">
                     {airport.code}
                   </span>
                 </button>
@@ -351,6 +374,14 @@ export const SearchCard: React.FC<SearchCardProps> = ({
   const [airportError, setAirportError] = useState('');
 
   const passengerRef = useRef<HTMLDivElement>(null);
+  const today = getTodayLocalDate();
+
+  // If no departure date was provided by the parent, initialize it to today.
+  useEffect(() => {
+    if (!params.departDate) {
+      onChange({ ...params, departDate: today });
+    }
+  }, [params, params.departDate, onChange, today]);
 
   useEffect(() => {
     setAdults(Math.max(1, params.adultCount ?? params.passengers ?? 1));
@@ -600,7 +631,8 @@ export const SearchCard: React.FC<SearchCardProps> = ({
 
               <input
                 type="date"
-                value={params.departDate}
+                value={params.departDate || today}
+                min={today}
                 onChange={(e) =>
                   onChange({ ...params, departDate: e.target.value })
                 }
@@ -618,7 +650,7 @@ export const SearchCard: React.FC<SearchCardProps> = ({
               <input
                 type="date"
                 value={params.returnDate}
-                min={params.departDate}
+                min={params.departDate || today}
                 onChange={(e) =>
                   onChange({ ...params, returnDate: e.target.value })
                 }
