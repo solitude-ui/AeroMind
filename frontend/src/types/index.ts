@@ -1,3 +1,4 @@
+
 export type NavSection = 'bookings' | 'assistant' | 'status' | 'tickets';
 
 export type RightPanelTab = 'details' | 'assistant';
@@ -5,6 +6,17 @@ export type RightPanelTab = 'details' | 'assistant';
 export type CabinClass = 'Economy' | 'Business';
 
 export type DelayRiskLevel = 'low' | 'moderate' | 'elevated';
+
+export type PassengerType = 'Adult' | 'Child' | 'Infant';
+
+export type SeatPreference = 'Window' | 'Aisle' | 'Any';
+
+export interface PassengerDetails {
+  id: number;
+  name: string;
+  type: PassengerType;
+  seatPreference: SeatPreference;
+}
 
 export interface DelayRisk {
   level: DelayRiskLevel;
@@ -80,6 +92,9 @@ export interface SearchParams {
   hasReturn: boolean;
   returnDate: string;
   passengers: number;
+  adultCount: number;
+  childCount: number;
+  infantCount: number;
   cabin: CabinClass;
 }
 
@@ -131,11 +146,17 @@ export interface FlightStatusItem {
 
 export interface BookingRequest {
   flightId: string;
+
+  // Individual passenger details
+  passengers: PassengerDetails[];
+
+  // Shared booking contact details
   passengerName: string;
   passengerEmail: string;
   passengerPhone: string;
-  seatPreference: 'Window' | 'Aisle' | 'Any';
+
   passengersCount: number;
+  seatPreference: SeatPreference;
 }
 
 export interface TicketBooking {
@@ -144,9 +165,16 @@ export interface TicketBooking {
   isTestBooking: boolean;
   status?: string;
   flight: Flight;
+
+  // Individual passenger details
+  passengers?: PassengerDetails[];
+
+  // Booking contact details
   passengerName: string;
   passengerEmail: string;
-  seatPreference: 'Window' | 'Aisle' | 'Any';
+  passengerPhone?: string;
+
+  seatPreference: SeatPreference;
   passengersCount: number;
   totalPrice: number;
 }

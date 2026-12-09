@@ -26,3 +26,10 @@ dist/
 # System
 .DS_Store
 Thumbs.db
+
+# Environment variables
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
