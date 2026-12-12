@@ -29,6 +29,7 @@ function createSessionId(): string {
   return `sess_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+
 function formatTimeNow(): string {
   return new Date().toLocaleTimeString([], {
     hour: '2-digit',
@@ -51,14 +52,17 @@ export function App() {
 
   // Search, flights & comparison state
   const [searchParams, setSearchParams] = useState<SearchParams>({
-    from: 'New York (JFK)',
-    to: 'London (LHR)',
-    departDate: DATE_STRIP_OPTIONS[0].iso,
-    hasReturn: false,
-    returnDate: DATE_STRIP_OPTIONS[4].iso,
-    passengers: 1,
-    cabin: 'Economy',
-  });
+  from: 'New York (JFK)',
+  to: 'London (LHR)',
+  departDate: DATE_STRIP_OPTIONS[0].iso,
+  hasReturn: false,
+  returnDate: DATE_STRIP_OPTIONS[4].iso,
+  passengers: 1,
+  adultCount: 1,
+  childCount: 0,
+  infantCount: 0,
+  cabin: 'Economy',
+});
   const [flights, setFlights] = useState<Flight[]>([]);
   const [selectedFlight, setSelectedFlight] = useState<Flight | null>(null);
   const [comparedFlights, setComparedFlights] = useState<Flight[]>([]);
@@ -120,13 +124,19 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSelectNav = (nav: NavSection) => {
-    setActiveNav(nav);
-    if (nav === 'assistant') {
-      setRightTab('assistant');
-      setAiFocusTrigger((c) => c + 1);
-    }
-  };
+  
+const handleSelectNav = (nav: NavSection) => {
+  setActiveNav(nav);
+
+  if (nav === 'assistant') {
+    setRightTab('assistant');
+    setAiFocusTrigger((c) => c + 1);
+  } else {
+    // Close AI Assistant and show Flight Details
+    setRightTab('details');
+  }
+};
+
 
   const handleOpenAiAssistant = () => {
     setRightTab('assistant');
@@ -247,7 +257,7 @@ export function App() {
             ) : activeNav === 'tickets' ? (
               <MyTicketsPage
                 tickets={tickets}
-                onGoToBookings={() => setActiveNav('bookings')}
+                onGoToBookings={() => handleSelectNav('bookings')}
               />
             ) : (
               <BookingsPage
@@ -326,13 +336,17 @@ export function App() {
       </aside>
 
       {/* Booking Confirmation Modal (Test Booking) */}
-      <BookingModal
-        flight={selectedFlight}
-        passengersCount={searchParams.passengers}
-        isOpen={bookingModalOpen}
-        onClose={() => setBookingModalOpen(false)}
-        onConfirmBooking={handleConfirmBooking}
-      />
+      {/* Booking Confirmation Modal (Test Booking) */}
+<BookingModal
+  flight={selectedFlight}
+  passengersCount={searchParams.passengers}
+  adultCount={searchParams.adultCount}
+  childCount={searchParams.childCount}
+  infantCount={searchParams.infantCount}
+  isOpen={bookingModalOpen}
+  onClose={() => setBookingModalOpen(false)}
+  onConfirmBooking={handleConfirmBooking}
+/>
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

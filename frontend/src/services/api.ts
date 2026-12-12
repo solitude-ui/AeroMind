@@ -31,6 +31,49 @@ export const DATE_STRIP_OPTIONS: DateOption[] = [
   { iso: '2026-08-13', label: '13 Aug', dayName: 'Thu', minPrice: 445 },
 ];
 
+
+// Generate date strip dynamically from departure date
+export function getDateStripOptions(selectedDate: string): DateOption[] {
+  const [year, month, day] = selectedDate.split('-').map(Number);
+
+  const startDate = new Date(year, month - 1, day);
+
+  // Validate selected date
+  if (
+    !selectedDate ||
+    !Number.isFinite(startDate.getTime()) ||
+    startDate.getFullYear() !== year ||
+    startDate.getMonth() !== month - 1 ||
+    startDate.getDate() !== day
+  ) {
+    return DATE_STRIP_OPTIONS;
+  }
+
+  return Array.from({ length: 8 }, (_, index) => {
+    const date = new Date(startDate);
+    date.setDate(startDate.getDate() + index);
+
+    const iso = [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0'),
+    ].join('-');
+
+    return {
+      iso,
+      label: date.toLocaleDateString('en-US', {
+        day: '2-digit',
+        month: 'short',
+      }),
+      dayName: date.toLocaleDateString('en-US', {
+        weekday: 'short',
+      }),
+      // Demo prices; replace with real daily fare data when available.
+      minPrice: DATE_STRIP_OPTIONS[index].minPrice,
+    };
+  });
+}
+
 export const AIRPORT_DIRECTORY: Record<string, { city: string; airport: string }> = {
   JFK: { city: 'New York', airport: 'John F. Kennedy Intl' },
   LHR: { city: 'London', airport: 'Heathrow Airport' },
@@ -66,11 +109,15 @@ function buildMockFlights(params: SearchParams): Flight[] {
   const fromMeta = getAirportMeta(fromIata);
   const toMeta = getAirportMeta(toIata);
 
-  const selectedDate =
-    DATE_STRIP_OPTIONS.find((d) => d.iso === params.departDate)?.label ?? params.departDate;
+  const [year, month, day] = params.departDate.split('-').map(Number);
 
-  const dateShift =
-    (DATE_STRIP_OPTIONS.findIndex((d) => d.iso === params.departDate) % 4) * 18 || 0;
+const selectedDate = new Date(year, month - 1, day)
+  .toLocaleDateString('en-US', {
+    day: '2-digit',
+    month: 'short',
+  });
+
+const dateShift = (day % 4) * 18;
 
   const isBusiness = params.cabin === 'Business';
   const cabinMultiplier = isBusiness ? 2.45 : 1;

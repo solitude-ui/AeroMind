@@ -11,6 +11,8 @@ import { ChatMessage, Flight, RagSource } from '../types';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface AssistantPanelProps {
+
+  
   messages: ChatMessage[];
   sessionId: string;
   isLoading: boolean;

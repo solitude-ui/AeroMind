@@ -1,7 +1,8 @@
-import React from 'react';
+
+import React, { useState, useEffect } from 'react';
 import { AlertCircle, PlaneTakeoff, RefreshCw } from 'lucide-react';
 import { Flight, SearchParams } from '../types';
-import { DATE_STRIP_OPTIONS } from '../services/api';
+import { getDateStripOptions } from '../services/api';
 import { SearchCard } from '../components/SearchCard';
 import { DateStrip } from '../components/DateStrip';
 import { FlightCard } from '../components/FlightCard';
@@ -24,6 +25,15 @@ interface BookingsPageProps {
   onClearCompare: () => void;
 }
 
+// Convert JavaScript Date to YYYY-MM-DD
+const formatLocalDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
 export const BookingsPage: React.FC<BookingsPageProps> = ({
   searchParams,
   flights,
@@ -40,8 +50,74 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
   onRemoveCompare,
   onClearCompare,
 }) => {
+
+  
+  // First date displayed in the date strip
+  const [stripStartDate, setStripStartDate] = useState(
+    searchParams.departDate
+  );
+
+  // Generate 8 dates from the current starting date
+  const dateOptions = getDateStripOptions(stripStartDate);
+
+  // Keep the selected date visible when the Depart
+  // input is changed manually
+  useEffect(() => {
+    if (!searchParams.departDate || dateOptions.length === 0) {
+      return;
+    }
+
+    const firstDate = dateOptions[0].iso;
+    const lastDate = dateOptions[dateOptions.length - 1].iso;
+
+    if (
+      searchParams.departDate < firstDate ||
+      searchParams.departDate > lastDate
+    ) {
+      setStripStartDate(searchParams.departDate);
+    }
+  }, [searchParams.departDate, stripStartDate]);
+
+  // Handle date selection and bidirectional sliding
+  const handleDateSelection = (isoDate: string) => {
+
+    const clickedIndex = dateOptions.findIndex(
+      (date) => date.iso === isoDate
+    );
+
+    // Update selected departure date
+    onSelectDate(isoDate);
+
+    // If the first date is clicked,
+    // shift one day backward.
+    if (clickedIndex === 0) {
+      const previousStart = new Date(
+        `${stripStartDate}T00:00:00`
+      );
+
+      previousStart.setDate(previousStart.getDate() - 1);
+
+      setStripStartDate(formatLocalDate(previousStart));
+    }
+
+    // If the last date is clicked,
+    // shift one day forward.
+    else if (clickedIndex === dateOptions.length - 1) {
+      const nextStart = new Date(
+        `${stripStartDate}T00:00:00`
+      );
+
+      nextStart.setDate(nextStart.getDate() + 1);
+
+      setStripStartDate(formatLocalDate(nextStart));
+    }
+
+    // Clicking any middle date does not shift the strip.
+  };
+
   return (
     <>
+      {/* Flight Search Form */}
       <SearchCard
         params={searchParams}
         isLoading={flightsLoading}
@@ -50,13 +126,14 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
         onSearch={onSearch}
       />
 
+      {/* Dynamic Sliding Date Strip */}
       <DateStrip
-        dates={DATE_STRIP_OPTIONS}
+        dates={dateOptions}
         selectedDate={searchParams.departDate}
-        onSelectDate={onSelectDate}
+        onSelectDate={handleDateSelection}
       />
 
-      {/* Side-by-side comparison matrix (2–3 flights) */}
+      {/* Flight Comparison Panel */}
       <ComparePanel
         flights={comparedFlights}
         onRemove={onRemoveCompare}
@@ -71,6 +148,7 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
             <span>{flightsError}</span>
           </div>
+
           <button
             type="button"
             onClick={onSearch}
@@ -86,12 +164,14 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
           <PlaneTakeoff className="h-4 w-4 text-[#0F6B5D]" />
+
           <span>
             {flightsLoading
               ? 'Searching best routes...'
               : `${flights.length} flights found · ${searchParams.cabin}`}
           </span>
         </div>
+
         <span className="text-[11px] text-slate-400">
           Delay risk uses historical estimates
         </span>
@@ -118,7 +198,9 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
               key={flight.id}
               flight={flight}
               isSelected={selectedFlight?.id === flight.id}
-              isCompared={comparedFlights.some((c) => c.id === flight.id)}
+              isCompared={comparedFlights.some(
+                (c) => c.id === flight.id
+              )}
               onSelect={onSelectFlight}
               onToggleCompare={onToggleCompare}
             />
