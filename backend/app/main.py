@@ -1,11 +1,8 @@
-
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
+from typing import Optional
 from fastapi.middleware.cors import CORSMiddleware
+from .flight_services.travelport.client import fetch_flight_status, search_flights_api
 
-from .flight_services.aviationstack import (
-    fetch_flight_status,
-    search_flights_api
-)
 
 # Member 2: Import chat router
 from .routes.chat import router as chat_router
@@ -28,49 +25,41 @@ def home():
 # Member 2: Register LangGraph chat endpoint
 app.include_router(
     chat_router,
-    prefix="/api",
-    tags=["Chat"]
+    prefix='/api',
+    tags=['Chat']
 )
 
 
 # Configure CORS for frontend communication
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=['http://localhost:5173'],
+    allow_methods=['*'],
+    allow_headers=['*'],
 )
 
-
-# Flight status endpoint
-@app.get("/api/flights/status")
-async def get_flight_status(q: str = ""):
-
-    # Always return a list to prevent frontend .map() errors
+@app.get('/api/flights/status')
+async def get_flight_status(q: str = ''):
+    # Always return a list to prevent .map() errors
     data = fetch_flight_status(q)
-
-    if isinstance(data, dict) and "error" in data:
+    if isinstance(data, dict) and 'error' in data:
         return []
 
     return data if isinstance(data, list) else []
 
-
-# Flight search endpoint
-@app.get("/api/flights/search")
+@app.get('/api/flights/search')
 async def search_flights(
-    from_iata: str = None,
-    to_iata: str = None,
-    depart_date: str = None
+    from_iata: str = Query(None, alias='from'),
+    to_iata: str = Query(None, alias='to'),
+    depart_date: str = Query(None),
+    passengers: int = Query(1),
+    cabin: str = Query('Economy'),
+    return_date: Optional[str] = Query(None)
 ):
-
-    # Ensure we return an array even if empty or error
+    # Ensure we return an array, even if empty or error
     try:
-        data = search_flights_api(
-            from_iata or "",
-            to_iata or ""
-        )
-
-        if isinstance(data, dict) and "error" in data:
+        data = search_flights_api(from_iata or '', to_iata or '', depart_date or '2026-12-20', passengers=passengers, cabin=cabin, return_date=return_date)
+        if isinstance(data, dict) and 'error' in data:
             return []
 
         return data if isinstance(data, list) else []
