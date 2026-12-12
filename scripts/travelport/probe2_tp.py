@@ -1,3 +1,5 @@
+﻿# probe2_tp.py - Live Travelport probe variant (manual debug): like probe_tp.py, smaller payload check. Needs network+creds.
+
 import sys, json
 sys.path.insert(0, 'backend')
 from dotenv import load_dotenv

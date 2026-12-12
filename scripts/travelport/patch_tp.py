@@ -1,4 +1,6 @@
-﻿import pathlib, re
+﻿# patch_tp.py - One-off patcher (already applied, do not rerun blindly): edits travelport/client.py (adds INDIAN_AIRPORTS + Indian-domestic fallback).
+
+import pathlib, re
 
 root = pathlib.Path(".")
 client_p = root / "backend/app/flight_services/travelport/client.py"

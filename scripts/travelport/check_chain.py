@@ -1,4 +1,7 @@
-﻿import sys
+﻿# check_chain.py - Offline smoke test of fallback chain: forces Travelport/AviationStack off, calls search_flights_api(DEL->BOM), expects INDIA_COUNT=3.
+# Run from repo root: python scripts/travelport/check_chain.py
+
+import sys
 sys.path.insert(0, "backend")
 import app.flight_services.travelport.client as tc
 

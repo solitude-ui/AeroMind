@@ -1,4 +1,6 @@
-﻿path = "backend/app/flight_services/travelport/client.py"
+﻿# fix_dup.py - One-off patcher (already applied, do not rerun blindly): deduped client.py and added passengers/cabin/return_date to main.py search endpoint.
+
+path = "backend/app/flight_services/travelport/client.py"
 lines = open(path, encoding="utf-8-sig").read().splitlines()
 assert lines[483].startswith("def _normalize_iata"), lines[483]
 assert lines[571].startswith("def search_flights_api"), lines[571]

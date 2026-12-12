@@ -1,4 +1,6 @@
-﻿import sys
+﻿# probe_tp.py - Live Travelport probe (manual debug): loads backend/app/api/.env, POSTs CatalogProductOfferings JFK->LHR via TravelportClient, prints raw response. Needs network+creds.
+
+import sys
 sys.path.insert(0, 'backend')
 from dotenv import load_dotenv
 load_dotenv('backend/app/api/.env')
