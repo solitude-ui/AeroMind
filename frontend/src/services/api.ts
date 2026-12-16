@@ -535,6 +535,93 @@ export async function retrieveTravelDocs(
   );
 }
 
+/** POST /api/chat/stream — stream reply tokens as they arrive (SSE) */
+export async function streamChatMessage(
+  message: string,
+  sessionId: string,
+  selectedFlight: Flight | null | undefined,
+  onToken: (text: string) => void
+): Promise<ChatResponse> {
+  const base = API_BASE_URL || FALLBACK_API_BASE_URL;
+  if (!base) {
+    throw new Error('No API base URL is configured.');
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS * 3);
+  try {
+    const response = await fetch(`${base}/api/chat/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        message,
+        session_id: sessionId,
+        context: selectedFlight
+          ? {
+              flight_id: selectedFlight.id,
+              flight_number: selectedFlight.flightNumber,
+              route: `${selectedFlight.departureIata}-${selectedFlight.arrivalIata}`,
+              cabin: selectedFlight.cabin,
+            }
+          : undefined,
+      }),
+    });
+    if (!response.ok || !response.body) {
+      throw new Error(`Chat stream failed with status ${response.status}`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let final: ChatResponse | null = null;
+    let streamed = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let boundary = buffer.indexOf('\n\n');
+      while (boundary >= 0) {
+        const frame = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        boundary = buffer.indexOf('\n\n');
+        for (const line of frame.split('\n')) {
+          if (!line.startsWith('data:')) continue;
+          const data = line.slice(5).trim();
+          if (!data) continue;
+          let event: any;
+          try {
+            event = JSON.parse(data);
+          } catch {
+            continue;
+          }
+          if (event.type === 'token' && typeof event.text === 'string') {
+            streamed += event.text;
+            onToken(event.text);
+          } else if (event.type === 'done') {
+            final = {
+              session_id: event.session_id ?? sessionId,
+              reply: event.reply ?? streamed,
+              status: event.status,
+              sources: event.sources ?? [],
+              tools_used: event.tools_used ?? [],
+            };
+          }
+        }
+      }
+    }
+
+    if (final) return final;
+    if (streamed.trim()) {
+      return { session_id: sessionId, reply: streamed, status: 'success' };
+    }
+    throw new Error('Chat stream ended without a reply.');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** POST /api/chat — Agentic RAG (LangGraph + ChromaDB + Tools) */
 export async function sendChatMessage(
   message: string,

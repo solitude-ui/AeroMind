@@ -1,0 +1,85 @@
+{
+  "sess_9khwnldt": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "help me through the flight details",
+        "at": "2026-12-16T14:12:53.098703+00:00"
+      },
+      {
+        "role": "assistant",
+        "content": "Sure, I’d be happy to help! Could you let me know a bit more about what you need?\n\n- Are you looking for flight options (origin, destination, travel dates, number of passengers, cabin class, etc.)?  \n- Or do you have a specific flight in mind and need details such as baggage policy, check‑in rules, or possible delays?  \n\nJust let me know the information you’re after, and I’ll gather the exact details for you.",
+        "at": "2026-12-16T14:12:53.098703+00:00",
+        "provider": "groq",
+        "tools_used": [],
+        "sources": []
+      },
+      {
+        "role": "user",
+        "content": "AI427 (DEL→BLR)",
+        "at": "2026-12-16T14:13:30.728323+00:00"
+      },
+      {
+        "role": "assistant",
+        "content": "I’m happy to look up the details for flight AI 427 (Delhi → Bengaluru). To give you accurate, up‑to‑date information—such as the scheduled departure/arrival times, current flight status, baggage allowance, or any COVID‑related travel requirements—I would need to query a live travel‑information source.\n\nAt the moment I’m unable to run that query, so I can’t provide the exact details right now. Here’s what you can do in the meantime:\n\n| What you need | How to find it quickly |\n|---------------|------------------------|\n| **Scheduled departure & arrival times** | Visit the airline’s website (Air India) and enter the flight number **AI 427** in the “Flight Status” section, or use a flight‑tracking site like FlightAware or Flightradar24. |\n| **Current flight status (on‑time, delayed, cancelled)** | Same as above—most airline sites show real‑time status, and third‑party trackers update every few minutes. |\n| **Baggage allowance** | Check Air India’s baggage policy for the cabin class you’ll be traveling in (economy, business, etc.). Usually it’s 30 kg for international flights in economy, but the exact limit can vary. |\n| **Check‑in deadlines & online check‑in** | Air India typically opens online check‑in 48 hours before departure and closes it 2 hours prior for international flights. Verify on their site. |\n| **COVID‑19 or other travel restrictions** | Look at the “Travel Requirements” page on the airline’s site or the official government portals for India and Karnataka. |\n\nIf you let me know exactly which piece of information you need (e.g., “What time does AI 427 depart?” or “What’s the baggage policy for this flight?”), I can retrieve it for you as soon as I’m able to run the live lookup. Just tell me what you’d like!",
+        "at": "2026-12-16T14:13:30.728323+00:00",
+        "provider": "groq",
+        "tools_used": [],
+        "sources": []
+      },
+      {
+        "role": "user",
+        "content": "what about the flight from delhi to bengaluru on jan 08",
+        "at": "2026-12-16T14:27:44.874125+00:00"
+      },
+      {
+        "role": "assistant",
+        "content": "Here are the **available nonstop flights on 8 January 2024 from Delhi (DEL) to Bengaluru (BLR)** that the Travelport search returned:\n\n| # | Airline | Flight # | Dep‑Time (local) | Arr‑Time (local) | Seats available | Price (USD) | Delay‑risk* | Baggage (carry‑on / checked) | Amenities |\n|---|---------|----------|------------------|------------------|-----------------|------------|------------|------------------------------|-----------|\n| 1 | **Air India** | **AI 2757** | 00:15 | 03:05 | 5 | $450 | Low – 10 % | 1 × 8 kg carry‑on / 1 × 23 kg checked | Wi‑Fi, snacks, power‑outlet |\n| 2 | **Virgin Atlantic** | **VS 8712** | 19:30 | 22:25 | 5 | $450 | Low – 10 % | 1 × 8 kg carry‑on / 1 × 23 kg checked | Wi‑Fi, snacks, power‑outlet |\n| 3 | **Qantas** | **QF 5261** | 19:30 | 22:25 | 5 | $450 | Low – 10 % | 1 × 8 kg carry‑on / 1 × 23 kg checked | Wi‑Fi, snacks, power‑outlet |\n| 4 | **KLM** | **KL 4306** | 19:30 | 22:25 | 5 | $450 | Low – 10 % | 1 × 8 kg carry‑on / 1 × 23 kg checked | Wi‑Fi, snacks, power‑outlet |\n| 5 | **Japan Airlines** | **JL 9064** | 19:30 | 22:25 | 5 | $450 | Low – 10 % | 1 × 8 kg carry‑on / 1 × 23 kg checked | Wi‑Fi, snacks, power‑outlet |\n\n\\* **Delay‑risk** – The system predicts a *low* probability (≈10 %) of a delay for each of these flights, based on live and historical data (model v1).\n\n### Additional details from the search results\n- **Cabin class:** Economy (all offers shown are economy‑class seats).  \n- **Refund policy:** “Standard Rules” – the tickets are refundable, with the usual airline cancellation options.  \n- **Duration:** Listed as “Variable” by the source; the scheduled block time is roughly 2 h 50 m for the early‑morning AI 2757 flight and about 2 h 55 m for the later‑evening flights.  \n- **Seats left:** 5 seats remain on each of the displayed offers.\n\n---\n\n#### What would you like to do next?\n- **Pick a specific flight** (e.g., AI 2757 at 00:15) and I can show you the full itinerary or start a booking (once you confirm).  \n- **Ask about any policy** (baggage limits, cancellation, check‑in, etc.) – I can retrieve the airline’s official policy for you.  \n- **Look for other dates/times** or **different cabin classes** (business, premium economy).  \n\nJust let me know which option you’d like to explore!",
+        "at": "2026-12-16T14:27:44.874125+00:00",
+        "provider": "groq",
+        "tools_used": [
+          "search_flights"
+        ],
+        "sources": []
+      }
+    ],
+    "created_at": "2026-12-16T14:12:53.098703+00:00",
+    "provider": "groq",
+    "updated_at": "2026-12-16T14:27:44.874125+00:00"
+  },
+  "sess_klno2l7g": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "can you tell me about flight details from felhi to bengaluru on jan 08",
+        "at": "2026-12-16T14:49:10.646156+00:00"
+      },
+      {
+        "role": "assistant",
+        "content": "Sure! I want to make sure I look up the right flights. Could you confirm the exact city or airport you’re departing from? I wasn’t able to locate “Felhi” in the airport database. Once I have the correct origin, I’ll search for flights to Bengaluru (BLR) for January 8 2027.",
+        "at": "2026-12-16T14:49:10.646156+00:00",
+        "provider": "groq",
+        "tools_used": [],
+        "sources": []
+      },
+      {
+        "role": "user",
+        "content": "from DELHi to Bengaluru",
+        "at": "2026-12-16T14:49:55.423560+00:00"
+      },
+      {
+        "role": "assistant",
+        "content": "Here are the live Travelport offers for a one‑way flight from **Delhi (DEL)** to **Bengaluru (BLR)** on **8 January 2027**:\n\n| # | Flight | Dep‑Time (Local) | Arr‑Time (Local) | Duration | Stops | Price (INR) | Seats Available | Delay‑Risk* | Refundable? |\n|---|--------|------------------|------------------|----------|-------|--------------|----------------|-------------|-------------|\n| 1 | **AI 427** (Air India) | 08:25 DEL (Terminal 3) | 11:10 BLR (Terminal 2) | 2 h 45 m | Non‑stop | 11 084 | 3 | Low (10 %) | Yes (Standard Rules) |\n| 2 | **AI 2417** | 12:00 DEL (T3) | 14:45 BLR (T2) | 2 h 45 m | Non‑stop | 11 561 | 9 | Low (10 %) | Yes |\n| 3 | **AI 2487** | 18:00 DEL (T3) | 20:50 BLR (T2) | 2 h 50 m | Non‑stop | 11 754 | 9 | Low (10 %) | Yes |\n| 4 | **AI 2499** (1‑stop via LKO) | 05:25 DEL (T3) → 13:40 LKO (layover) → 16:20 BLR (T2) | 10 h 55 m total | 1 stop | 11 781 | 9 | Low (10 %) | Yes |\n| 5 | **AI 2819** | 15:00 DEL (T3) | 17:45 BLR (T2) | 2 h 45 m | Non‑stop | 12 266 | 9 | Low (10 %) | Yes |\n| 6 | **AI 2809** | 20:30 DEL (T3) | 23:25 BLR (T2) | 2 h 55 m | Non‑stop | 12 ? * (price truncated in response) | – | Low (10 %) | Yes |\n\n\\* **Delay‑Risk** – The system predicts a low‑risk profile (≈10 % chance of delay) based on live and historical data (model v1).\n\n### What’s included\n- **Carry‑on:** 1 × 8 kg  \n- **Checked bag:** 1 × 23 kg  \n- **Wi‑Fi:** Yes  \n- **Meals:** Snacks included  \n- **Power outlets:** Yes  \n\n### Next steps\n- **Select a flight** you’d like to proceed with.  \n- I can **verify the exact price** for the chosen offer, **reserve a seat**, or **book** the flight once you confirm the passenger name and email.  \n\nLet me know which option you prefer or if you need any additional details (e.g., baggage policy, cancellation terms, or alternative dates).",
+        "at": "2026-12-16T14:49:55.423560+00:00",
+        "provider": "groq",
+        "tools_used": [
+          "search_flights"
+        ],
+        "sources": []
+      }
+    ],
+    "created_at": "2026-12-16T14:49:10.646156+00:00",
+    "provider": "groq",
+    "updated_at": "2026-12-16T14:49:55.423560+00:00"
+  }
+}

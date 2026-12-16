@@ -10,6 +10,7 @@
 # If a location cannot be matched to any known airport/city,
 # the lookup returns None -> the caller reports "Location not found".
 
+import re
 from datetime import datetime, timedelta
 from difflib import get_close_matches
 
@@ -339,3 +340,40 @@ def normalize_date(value: str, today: datetime = None) -> tuple:
 
     return None, f"Could not understand the date '{value}'." \
         " Try formats like '2026-12-25' or '25 dec 2026'."
+
+
+def resolve_past_date(iso_date: str, user_text: str = "", today: datetime = None):
+    """Handle ISO dates that are before today.
+
+    If the user gave no year, move the date to the next upcoming year.
+    If the user gave an explicit year, return an error instead.
+    Returns (fixed_iso_date, error_message).
+    """
+    if not iso_date:
+        return None, "No date provided."
+    try:
+        parsed = datetime.strptime(iso_date, "%Y-%m-%d")
+    except ValueError:
+        return None, f"'{iso_date}' is not a valid date."
+    today_date = (today or datetime.now()).date()
+    if parsed.date() >= today_date:
+        return iso_date, None
+
+    # Explicit year in the user message means the past date was intentional.
+    if re.search(r"\b(?:19|20)\d{2}\b", user_text or ""):
+        return None, (
+            f"The date {iso_date} is in the past. "
+            "Please choose a future date."
+        )
+
+    year = today_date.year
+    while True:
+        try:
+            candidate = parsed.replace(year=year).date()
+        except ValueError:
+            # Handles 29 February in a non-leap year.
+            year += 1
+            continue
+        if candidate >= today_date:
+            return candidate.isoformat(), None
+        year += 1

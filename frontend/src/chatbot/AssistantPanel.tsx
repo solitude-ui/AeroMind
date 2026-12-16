@@ -92,6 +92,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     onSendMessage(trimmed);
   };
 
+  const lastMessage = messages[messages.length - 1];
+  const isStreaming =
+    isLoading &&
+    lastMessage?.role === 'assistant' &&
+    lastMessage.content.trim().length > 0;
+
   return (
     <div className="flex h-full flex-col">
       {/* Session Header */}
@@ -145,7 +151,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                 {isUser ? (
                   <p>{msg.content}</p>
                 ) : (
-                  <MarkdownRenderer content={msg.content} />
+                  <>
+                    <MarkdownRenderer content={msg.content} />
+                    {isStreaming && msg.id === lastMessage?.id && (
+                      <span className="ml-0.5 inline-block animate-pulse text-[#0F6B5D]">
+                        ▍
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -181,7 +194,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
         })}
 
         {/* Loading Skeleton */}
-        {isLoading && (
+        {isLoading && !isStreaming && (
           <div className="max-w-[85%] space-y-2 rounded-2xl border border-slate-200/80 bg-[#F8FAFC] p-3.5">
             <div className="h-2.5 w-2/3 animate-pulse rounded bg-slate-200" />
             <div className="h-2.5 w-full animate-pulse rounded bg-slate-200" />

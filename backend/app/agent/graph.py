@@ -56,6 +56,7 @@
 
 #check gemini api load
 import os
+from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -100,7 +101,7 @@ from .state import ConversationState
 
 # Normalizers convert naturally typed locations and dates
 # (e.g. "bangalore", "tomorrow") into IATA codes and ISO dates.
-from .location_normalizer import normalize_location, normalize_date
+from .location_normalizer import normalize_location, normalize_date, resolve_past_date
 
 # Import the tools available to our AI agent.
 from .tools import tools
@@ -219,9 +220,46 @@ SAFETY RULES:
    confirmation from the actual booking service.
 6. Never execute a booking without explicit
    user confirmation.
+7. Do not mention COVID-19, health rules, or travel
+   restrictions unless the user asks about them.
+8. For flight status, times, or delay questions,
+   call a tool first and answer from its result.
+9. For flight searches, pass the exact departure_date the
+   user asked for. Never use an old year from training data.
 """
 
 SYSTEM_PROMPT = SYSTEM_PROMPT + ADDITIONAL_GUARDRAILS
+
+
+def build_system_prompt() -> str:
+    """Return the system prompt with today's date so year inference is correct."""
+    today = datetime.now().date()
+    date_rules = f"""
+TODAY'S DATE: {today.isoformat()} (current year is {today.year}).
+DATE RULES:
+1. If the user gives a day and month with no year,
+   use the next upcoming date, not a past year.
+2. If the user gives a year, use that exact year.
+3. Report flight dates exactly as returned by search_flights.
+4. If the tool result says dataSource is 'sample', tell the user
+   these are sample offers, not live Travelport availability.
+"""
+    return SYSTEM_PROMPT + date_rules
+
+
+def _last_user_text(messages) -> str:
+    for message in reversed(messages):
+        if getattr(message, "type", None) == "human":
+            content = getattr(message, "content", "")
+            if isinstance(content, str):
+                return content
+            if isinstance(content, list):
+                return " ".join(
+                    block.get("text", "")
+                    for block in content
+                    if isinstance(block, dict) and "text" in block
+                )
+    return ""
 
 
 # ==========================================
@@ -257,7 +295,7 @@ def agent_node(state: ConversationState):
 
     response = llm_with_tools.invoke(
         [
-            SystemMessage(content=SYSTEM_PROMPT),
+            SystemMessage(content=build_system_prompt()),
             *messages
         ]
     )
@@ -382,6 +420,16 @@ def validate_tool_request(state: ConversationState):
                                 f"'{raw_date}'. {date_error}"
                             )
                         )
+                    ]
+                }
+
+            iso_date, past_error = resolve_past_date(
+                iso_date, _last_user_text(state["messages"])
+            )
+            if past_error:
+                return {
+                    "messages": [
+                        AIMessage(content=past_error)
                     ]
                 }
 

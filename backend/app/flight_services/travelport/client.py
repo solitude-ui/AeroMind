@@ -482,7 +482,12 @@ def _search_via_aviationstack(from_code, to_code, depart_date, passengers, cabin
 
 
 def search_flights_api(from_iata, to_iata, depart_date="2026-12-20", passengers=1, cabin="Economy", return_date=None):
-    """Provider chain: Travelport live -> AviationStack -> fallback offers."""
+    """Provider chain: Travelport live -> labeled sample offers.
+
+    AviationStack is not used for flight search: its live feed only has
+    today's flights and has no fares, so it returned wrong flights for future
+    dates. Results always include dataSource ('travelport' or 'sample').
+    """
     from_code = _normalize_iata(from_iata)
     to_code = _normalize_iata(to_iata)
     cabin_name = _normalize_cabin(cabin)
@@ -498,15 +503,16 @@ def search_flights_api(from_iata, to_iata, depart_date="2026-12-20", passengers=
                 from_code, to_code, depart_date, passenger_count, return_date, cabin_name
             )
             if results:
+                for offer in results:
+                    offer["dataSource"] = "travelport"
                 return results
         except Exception as exc:
             print("Travelport search error:", exc)
 
-    results = _search_via_aviationstack(from_code, to_code, depart_date, passenger_count, cabin_name)
-    if results:
-        return results
-
-    return _fallback_flights(from_code, to_code, depart_date, cabin_name)
+    offers = _fallback_flights(from_code, to_code, depart_date, cabin_name)
+    for offer in offers:
+        offer["dataSource"] = "sample"
+    return offers
 
 
 def fetch_flight_status(flight_iata):

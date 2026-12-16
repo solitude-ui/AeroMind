@@ -1,19 +1,45 @@
+from datetime import datetime
+
 from langchain_core.tools import tool
 
 # Import Travelport API client functions
 from ..flight_services.travelport.client import search_flights_api, fetch_flight_status, book_flight_api, verify_price_api
 
 
+def _iso_date(value: str):
+    try:
+        return datetime.strptime(str(value).strip(), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+
+
 @tool
 def search_flights(origin: str, destination: str, departure_date: str):
-    """Search for available flights between two cities using Travelport API."""
+    """Search for available flights between two cities using Travelport API.
+
+    departure_date must be an ISO date (YYYY-MM-DD) and not in the past.
+    """
+    parsed = _iso_date(departure_date)
+    if parsed is None:
+        return {
+            "error": "invalid_date",
+            "message": "departure_date must be in YYYY-MM-DD format.",
+        }
+    if parsed < datetime.now().date():
+        return {
+            "error": "past_date",
+            "message": f"{departure_date} is in the past. Ask the user for a future date.",
+        }
+
     results = search_flights_api(origin, destination, departure_date)
+    sources = sorted({str(item.get("dataSource") or "travelport") for item in results})
     return {
         "origin": origin,
         "destination": destination,
         "departure_date": departure_date,
+        "dataSource": sources[0] if len(sources) == 1 else sources,
         "results": results,
-        "status": "Travelport flight search tool connected"
+        "status": "Flight search completed"
     }
 
 

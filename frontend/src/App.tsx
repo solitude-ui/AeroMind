@@ -14,6 +14,7 @@ import {
   createBooking,
   searchFlights,
   sendChatMessage,
+  streamChatMessage,
 } from './services/api';
 import { Sidebar } from './components/Sidebar';
 import { ToastContainer } from './components/ToastContainer';
@@ -234,20 +235,65 @@ const handleSelectNav = (nav: NavSection) => {
     setMessages((prev) => [...prev, userMsg]);
     setChatLoading(true);
 
+    const assistantId = `ai-${Date.now()}`;
+    let streamed = '';
+
+    const appendToken = (chunk: string) => {
+      streamed += chunk;
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === assistantId)) {
+          return prev.map((m) =>
+            m.id === assistantId ? { ...m, content: m.content + chunk } : m
+          );
+        }
+        return [
+          ...prev,
+          {
+            id: assistantId,
+            role: 'assistant',
+            content: chunk,
+            timestamp: formatTimeNow(),
+          },
+        ];
+      });
+    };
+
     try {
-      const res = await sendChatMessage(text, sessionId, selectedFlight);
+      let res;
+      try {
+        res = await streamChatMessage(text, sessionId, selectedFlight, appendToken);
+      } catch (streamErr) {
+        console.warn('Chat stream unavailable; using request fallback.', streamErr);
+        res = await sendChatMessage(text, sessionId, selectedFlight);
+      }
       if (res.session_id && res.session_id !== sessionId) {
         setSessionId(res.session_id);
       }
-      const assistantMsg: ChatMessage = {
-        id: `ai-${Date.now()}`,
-        role: 'assistant',
-        content: res.reply,
-        timestamp: formatTimeNow(),
-        sources: res.sources,
-        toolsUsed: res.tools_used,
-      };
-      setMessages((prev) => [...prev, assistantMsg]);
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === assistantId)) {
+          return prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  content: streamed ? streamed : res.reply,
+                  sources: res.sources,
+                  toolsUsed: res.tools_used,
+                }
+              : m
+          );
+        }
+        return [
+          ...prev,
+          {
+            id: assistantId,
+            role: 'assistant',
+            content: res.reply,
+            timestamp: formatTimeNow(),
+            sources: res.sources,
+            toolsUsed: res.tools_used,
+          },
+        ];
+      });
     } catch (err) {
       const msg =
         err instanceof Error
