@@ -36,13 +36,6 @@ export const DateStrip: React.FC<DateStripProps> = ({
                 {item.dayName}
               </span>
               <span className="text-xs font-semibold">{item.label}</span>
-              <span
-                className={`mt-0.5 text-[11px] font-medium ${
-                  isActive ? 'text-emerald-100' : 'text-slate-500'
-                }`}
-              >
-                ${item.minPrice}
-              </span>
             </button>
           );
         })}

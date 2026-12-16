@@ -6,6 +6,7 @@ from .flight_services.travelport.client import fetch_flight_status, search_fligh
 
 # Member 2: Import chat router
 from .routes.chat import router as chat_router
+from .routes.booking import router as booking_router
 
 
 # Create the main FastAPI application
@@ -27,6 +28,13 @@ app.include_router(
     chat_router,
     prefix='/api',
     tags=['Chat']
+)
+
+# Booking + flight verification + mock QR payment endpoints
+app.include_router(
+    booking_router,
+    prefix='/api',
+    tags=['Booking']
 )
 
 

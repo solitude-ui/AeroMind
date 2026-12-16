@@ -33,3 +33,5 @@ Thumbs.db
 **/.env
 **/.env.*
 !.env.example
+# Local mock bookings (backend also mirrors to Supabase when configured)
+backend/data/bookings.json

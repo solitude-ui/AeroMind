@@ -157,6 +157,10 @@ export interface BookingRequest {
 
   passengersCount: number;
   seatPreference: SeatPreference;
+  totalPrice?: number;
+  currency?: string;
+  paymentMethod?: string;
+  paymentStatus?: string;
 }
 
 export interface TicketBooking {
@@ -177,6 +181,9 @@ export interface TicketBooking {
   seatPreference: SeatPreference;
   passengersCount: number;
   totalPrice: number;
+  currency?: string;
+  paymentMethod?: string;
+  paymentStatus?: string;
 }
 
 export interface ToastAlert {

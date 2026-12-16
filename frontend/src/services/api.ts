@@ -17,7 +17,7 @@ import {
  */
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/$/, '');
 
-const SIMULATED_DELAY_MS = 320;
+const SIMULATED_DELAY_MS = 0;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const DATE_STRIP_OPTIONS: DateOption[] = [
@@ -733,3 +733,4 @@ Ask me about **baggage allowances**, **delay risk factors**, or **refund/change 
     ],
   };
 }
+
