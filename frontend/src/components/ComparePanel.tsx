@@ -72,7 +72,7 @@ export const ComparePanel: React.FC<ComparePanelProps> = ({
                 <td className="py-2 pr-3 font-medium text-slate-500">Price</td>
                 {flights.map((f) => (
                   <td key={f.id} className="px-2 py-2 font-bold text-slate-900">
-                    ${f.price}
+                    {f.currency === "INR" ? "₹" : "$"}{f.price}
                     {f.price === lowestPrice && (
                       <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
                         Lowest

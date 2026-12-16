@@ -1,0 +1,29 @@
+{
+  "84b19b022c044dc9bbdc8f55fefcbe93": {
+    "id": "eec58e90-8d8c-4ee7-9a56-f0655c191144",
+    "booking_session_id": "84b19b022c044dc9bbdc8f55fefcbe93",
+    "created_at": "2026-12-16T11:21:23.440438+00:00",
+    "email": "adilniham72@gmail.com",
+    "otp_hash": null,
+    "expires_at": "2026-12-16T11:26:23.440438+00:00",
+    "verified": false,
+    "consumed": false,
+    "attempts": 0,
+    "resend_count": 0,
+    "last_sent_at": null
+  },
+  "bf939a1c224b485baab636f6ade46037": {
+    "id": "f05bf613-4a2a-48c1-a423-5732176b93b9",
+    "booking_session_id": "bf939a1c224b485baab636f6ade46037",
+    "created_at": "2026-12-16T11:28:09.889887+00:00",
+    "email": "morosis721@gmail.com",
+    "otp_hash": null,
+    "expires_at": "2026-12-16T11:33:09.889887+00:00",
+    "verified": false,
+    "consumed": true,
+    "attempts": 0,
+    "resend_count": 0,
+    "last_sent_at": "2026-12-16T11:28:09.889887+00:00",
+    "verified_at": "2026-12-16T11:28:35.559919+00:00"
+  }
+}

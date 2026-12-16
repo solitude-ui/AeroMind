@@ -23,9 +23,16 @@ dist/
 .vscode/
 .idea/
 
+#agent
+.codex/
+.freebuff/
+.cloud-attachments/
 # System
 .DS_Store
 Thumbs.db
+
+#local
+repomix-output.xml
 
 # Environment variables
 .env
@@ -33,3 +40,5 @@ Thumbs.db
 **/.env
 **/.env.*
 !.env.example
+# Local mock bookings (backend also mirrors to Supabase when configured)
+backend/data/bookings.json
