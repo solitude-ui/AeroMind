@@ -123,7 +123,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
           )}
           <div className="text-right">
             <div className="text-lg font-bold text-slate-900">
-              ${flight.price}
+              {flight.currency === "INR" ? "₹" : "$"}{flight.price}
             </div>
             <div className="text-[11px] text-slate-400">per passenger</div>
           </div>

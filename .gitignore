@@ -23,9 +23,16 @@ dist/
 .vscode/
 .idea/
 
+#agent
+.codex/
+.freebuff/
+.cloud-attachments/
 # System
 .DS_Store
 Thumbs.db
+
+#local
+repomix-output.xml
 
 # Environment variables
 .env
@@ -45,3 +52,5 @@ backend/data/chroma_db/
 
 # Local RAG checkpoints
 AeroMind_Checkpoints/
+# Local mock bookings (backend also mirrors to Supabase when configured)
+backend/data/bookings.json

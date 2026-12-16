@@ -1,3 +1,4 @@
+from typing import Any, Optional
 
 # Pydantic imports
 from pydantic import BaseModel, Field
@@ -30,10 +31,13 @@ class RAGChatResponse(BaseSchema):
 class ChatRequest(BaseModel):
     session_id: str
     message: str = Field(min_length=1)
+    context: Optional[dict[str, Any]] = None
 
 
 # Response returned to frontend
 class ChatResponse(BaseModel):
     session_id: str
     reply: str
-    status: str
+    status: str = "success"
+    sources: list[dict[str, Any]] = Field(default_factory=list)
+    tools_used: list[str] = Field(default_factory=list)

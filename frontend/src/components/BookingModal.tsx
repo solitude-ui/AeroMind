@@ -5,12 +5,17 @@ import {
   BookingRequest,
   Flight,
   FlightVerificationResult,
+  OtpSendResult,
   PassengerDetails,
   PassengerType,
   SeatPreference,
   TicketBooking,
 } from '../types';
-import { verifyFlightOffer } from '../services/api';
+import {
+  sendBookingOtp,
+  verifyBookingOtp,
+  verifyFlightOffer,
+} from '../services/api';
 
 interface BookingModalProps {
   flight: Flight | null;
@@ -68,6 +73,27 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [confirmedTicket, setConfirmedTicket] =
     useState<TicketBooking | null>(null);
+
+  // OTP verification step
+  const [step, setStep] = useState<'details' | 'otp'>('details');
+  const [otp, setOtp] = useState('');
+  const [otpSession, setOtpSession] = useState<OtpSendResult | null>(null);
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [otpInfo, setOtpInfo] = useState<string | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+
+  // Countdown timers for OTP expiry and resend cooldown.
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setInterval(() => {
+      setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
+      setResendCooldown((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isOpen]);
 
   // Generate passenger forms whenever passenger counts change.
   useEffect(() => {
@@ -160,6 +186,73 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     setSubmitting(true);
 
     try {
+      // Step 2: send a 6-digit OTP to the passenger email.
+      const session = await sendBookingOtp(
+        passengerEmail.trim(),
+        passengers[0]?.name.trim() || 'traveler'
+      );
+      setOtpSession(session);
+      setOtp('');
+      setOtpError(null);
+      setOtpInfo(session.message);
+      setSecondsLeft(session.expiresInSeconds);
+      setResendCooldown(session.resendCooldownSeconds);
+      setStep('otp');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to send the verification email.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!otpSession || resendCooldown > 0 || sendingOtp) return;
+    setOtpError(null);
+    setSendingOtp(true);
+    try {
+      const session = await sendBookingOtp(
+        passengerEmail.trim(),
+        passengers[0]?.name.trim() || 'traveler',
+        otpSession.bookingSessionId
+      );
+      setOtpSession(session);
+      setOtp('');
+      setOtpInfo(session.message);
+      setSecondsLeft(session.expiresInSeconds);
+      setResendCooldown(session.resendCooldownSeconds);
+    } catch (err) {
+      setOtpError(
+        err instanceof Error ? err.message : 'Unable to resend the code.'
+      );
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!otpSession) return;
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setOtpError('Please enter the 6-digit code.');
+      return;
+    }
+
+    setOtpError(null);
+    setVerifyingOtp(true);
+
+    try {
+      // Step 3: verify the OTP on the backend.
+      await verifyBookingOtp(
+        passengerEmail.trim(),
+        otp.trim(),
+        otpSession.bookingSessionId
+      );
+
+      // Step 4: complete the booking with the verified session id.
       const passengerList = passengers.map((p) => ({
         ...p,
         name: p.name.trim(),
@@ -175,24 +268,38 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         // Compatibility fields for existing booking components.
         passengerName: passengerList[0]?.name ?? '',
         seatPreference: passengerList[0]?.seatPreference ?? 'Any',
+        bookingSessionId: otpSession.bookingSessionId,
       });
 
       setConfirmedTicket(ticket);
     } catch (err) {
-      setError(
+      setOtpError(
         err instanceof Error
           ? err.message
-          : 'Unable to complete test booking.'
+          : 'Unable to verify the code or complete the booking.'
       );
     } finally {
-      setSubmitting(false);
+      setVerifyingOtp(false);
     }
   };
 
   const handleClose = () => {
     setConfirmedTicket(null);
     setError(null);
+    setStep('details');
+    setOtp('');
+    setOtpSession(null);
+    setOtpError(null);
+    setOtpInfo(null);
+    setSecondsLeft(0);
+    setResendCooldown(0);
     onClose();
+  };
+
+  const formatCountdown = (totalSeconds: number) => {
+    const m = Math.floor(totalSeconds / 60);
+    const s = totalSeconds % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
   };
 
   return (
@@ -213,7 +320,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             >
               {confirmedTicket
                 ? 'Booking Confirmed'
-                : 'Passenger Details'}
+                : step === 'otp'
+                  ? 'Verify Your Email'
+                  : 'Passenger Details'}
             </h2>
 
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
@@ -244,8 +353,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 </div>
 
                 <div className="text-xs text-emerald-700">
-                  Saved to My Tickets. No real ticket issued or payment charged.
-                </div>
+                  Your PDF ticket was {confirmedTicket.emailStatus === 'FAILED'
+                    ? 'generated, but the confirmation email failed to send.'
+                    : `emailed to ${confirmedTicket.passengerEmail}.`}
+              </div>
               </div>
             </div>
 
@@ -321,6 +432,104 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               Done
             </button>
           </div>
+        ) : step === 'otp' && otpSession ? (
+          <form onSubmit={handleVerifyOtp} className="space-y-4 p-5">
+            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-3 text-xs">
+              <div className="font-semibold text-slate-900">
+                Enter the 6-digit code sent to
+              </div>
+              <div className="mt-0.5 font-medium text-[#0F6B5D]">
+                {passengerEmail.trim()}
+              </div>
+            </div>
+
+            {otpInfo && !otpError && (
+              <div className="rounded-xl border border-[#9ED0C8] bg-[#E6F2F0] px-3 py-2 text-xs text-[#0F6B5D]">
+                {otpInfo}
+              </div>
+            )}
+
+            {otpSession.devOtp && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                Dev mode (no email provider configured). Code:{' '}
+                <span className="font-mono font-bold">
+                  {otpSession.devOtp}
+                </span>
+              </div>
+            )}
+
+            {otpError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {otpError}
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                Verification code
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={otp}
+                onChange={(e) =>
+                  setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
+                }
+                placeholder="000000"
+                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-3 text-center font-mono text-2xl tracking-[0.4em] text-slate-900 outline-none focus:border-[#0F6B5D] focus:bg-white"
+                autoFocus
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-xs">
+              <span className={secondsLeft > 0 ? 'text-slate-500' : 'text-rose-600'}>
+                {secondsLeft > 0
+                  ? `Code expires in ${formatCountdown(secondsLeft)}`
+                  : 'Code expired. Request a new one.'}
+              </span>
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={resendCooldown > 0 || sendingOtp || otpSession.resendsRemaining <= 0}
+                className="font-semibold text-[#0F6B5D] transition hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+              >
+                {sendingOtp
+                  ? 'Sending...'
+                  : resendCooldown > 0
+                    ? `Resend in ${resendCooldown}s`
+                    : otpSession.resendsRemaining <= 0
+                      ? 'Resend limit reached'
+                      : 'Resend code'}
+              </button>
+            </div>
+
+            <p className="text-[11px] text-slate-400">
+              Enter the code to verify your email. Your booking is confirmed only after verification.
+            </p>
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('details');
+                  setOtpError(null);
+                }}
+                disabled={verifyingOtp}
+                className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-60"
+              >
+                Back
+              </button>
+              <button
+                type="submit"
+                disabled={verifyingOtp || otp.length !== 6 || secondsLeft === 0}
+                className="flex-1 rounded-xl bg-[#0F6B5D] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0C574B] disabled:opacity-60"
+              >
+                {verifyingOtp ? 'Verifying...' : 'Verify & Book'}
+              </button>
+            </div>
+          </form>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 p-5">
 
@@ -499,8 +708,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </div>
 
             <p className="text-[11px] text-slate-400">
-              This is a simulated Test Booking. No real ticket is issued and no
-              real payment is collected.
+              We will email a 6-digit verification code to your address. After
+              verification, your booking is confirmed and a PDF ticket is
+              emailed to you.
             </p>
 
             {/* Actions */}
@@ -522,7 +732,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 }
                 className="flex-1 rounded-xl bg-[#0F6B5D] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0C574B] disabled:opacity-60"
               >
-                {submitting ? 'Confirming...' : 'Confirm Test Booking'}
+                {submitting ? 'Sending code...' : 'Send Verification Code'}
               </button>
             </div>
           </form>
