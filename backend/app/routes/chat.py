@@ -7,8 +7,8 @@ from fastapi import APIRouter, HTTPException
 from langchain_core.messages import HumanMessage
 from starlette.concurrency import run_in_threadpool
 
-from app.agent.graph import agent_graph
-from app.schemas.chat import ChatRequest, ChatResponse
+from ..agent.graph import agent_graph
+from ..schemas.chat import ChatRequest, ChatResponse
 
 router = APIRouter()
 

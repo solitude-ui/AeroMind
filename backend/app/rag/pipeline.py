@@ -5,7 +5,7 @@
 
 import json
 
-from backend.app.rag.retriever import PolicyRetriever
+from .retriever import PolicyRetriever
 
 
 # Define evidence-based answer generation instructions

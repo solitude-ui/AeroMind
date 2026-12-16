@@ -11,7 +11,7 @@ import requests
 from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException
 
-from app.schemas.booking import (
+from ..schemas.booking import (
     BookingCreateRequest,
     OtpSendRequest,
     OtpSendResponse,
@@ -21,8 +21,8 @@ from app.schemas.booking import (
     VerifyFlightRequest,
     VerifyFlightResponse,
 )
-from app.services.email_service import EmailSendError, send_ticket_email
-from app.services.otp_service import (
+from ..services.email_service import EmailSendError, send_ticket_email
+from ..services.otp_service import (
     EMAIL_RE,
     OtpError,
     check_verified,
@@ -31,7 +31,7 @@ from app.services.otp_service import (
     send_otp,
     verify_otp,
 )
-from app.services.ticket_pdf import generate_ticket_pdf
+from ..services.ticket_pdf import generate_ticket_pdf
 
 logger = logging.getLogger("aeromind.booking")
 

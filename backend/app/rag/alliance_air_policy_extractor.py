@@ -6,7 +6,7 @@ import pdfplumber
 
 from pathlib import Path
 
-from backend.app.rag.config import METADATA_DIR
+from .config import METADATA_DIR
 
 # Define documents requiring structured policy extraction
 TARGET_DOCUMENTS = {

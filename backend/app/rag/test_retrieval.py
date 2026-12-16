@@ -4,10 +4,10 @@ import json
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend.app.rag.vector_store import VectorStore
-from backend.app.rag.retriever import PolicyRetriever
-from backend.app.rag.pipeline import RAGPipeline
-from backend.app.rag.router import router
+from .vector_store import VectorStore
+from .retriever import PolicyRetriever
+from .pipeline import RAGPipeline
+from .router import router
 
 
 # Test the existing RAG components

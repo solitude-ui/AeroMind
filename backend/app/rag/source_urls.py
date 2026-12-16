@@ -1,7 +1,7 @@
 
 import json
 
-from backend.app.rag.config import (
+from .config import (
     METADATA_DIR,
     EXTRACTED_DIR
 )

@@ -3,15 +3,15 @@ import re
 from pathlib import Path
 from bs4 import BeautifulSoup
 
-from backend.app.rag.html_cleaner import (
+from .html_cleaner import (
     clean_airline_html
 )
 
-from backend.app.rag.pdf_cleaner import (
+from .pdf_cleaner import (
     clean_airline_pdf
 )
 
-from backend.app.rag.chunking import (
+from .chunking import (
     count_tokens
 )
 

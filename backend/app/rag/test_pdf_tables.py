@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pdfplumber
 
-from backend.app.rag.config import METADATA_DIR
+from .config import METADATA_DIR
 
 
 # Document selected for testing

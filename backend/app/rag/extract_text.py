@@ -7,7 +7,7 @@ from pathlib import Path
 from pypdf import PdfReader
 from bs4 import BeautifulSoup
 
-from backend.app.rag.config import (
+from .config import (
     DATA_DIR,
     EXTRACTED_DIR,
     METADATA_DIR
@@ -379,7 +379,7 @@ def extract_air_india_structured_tariff(metadata):
         )
 
     # Revalidate structured records
-    from backend.app.rag.air_india_tariff_extractor import (
+    from .air_india_tariff_extractor import (
         validate_tariff_data
     )
 
@@ -616,7 +616,7 @@ def extract_alliance_air_structured_tariff(metadata):
         )
 
     # Revalidate structured records
-    from backend.app.rag.alliance_air_tariff_extractor import (
+    from .alliance_air_tariff_extractor import (
         validate_tariff_data
     )
 
@@ -953,7 +953,7 @@ def extract_fly91_structured_tariff(metadata):
         )
 
     # Revalidate saved structured records
-    from backend.app.rag.fly91_tariff_extractor import (
+    from .fly91_tariff_extractor import (
         validate_tariff_data
     )
 
@@ -1254,7 +1254,7 @@ def extract_air_india_express_structured_fees(metadata):
 
     from collections import Counter
 
-    from backend.app.rag.air_india_express_fees_extractor import (
+    from .air_india_express_fees_extractor import (
         validate_fees_data
     )
 
@@ -1734,7 +1734,7 @@ def is_alliance_air_policy(metadata):
 # Extract saved Alliance Air structured policies
 def extract_alliance_air_structured_policy(metadata):
 
-    from backend.app.rag.alliance_air_policy_extractor import (
+    from .alliance_air_policy_extractor import (
         validate_policy_data
     )
 

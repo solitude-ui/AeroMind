@@ -2,7 +2,7 @@ import json
 import re
 import hashlib
 
-from backend.app.rag.config import DATA_DIR
+from .config import DATA_DIR
 
 
 # Structured table input directory

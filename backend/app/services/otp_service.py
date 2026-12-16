@@ -25,7 +25,7 @@ from typing import Optional
 
 import requests
 
-from app.services.email_service import send_otp_email
+from ..services.email_service import send_otp_email
 
 logger = logging.getLogger("aeromind.otp")
 

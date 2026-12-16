@@ -2,20 +2,20 @@ import json
 
 from collections import Counter
 
-from backend.app.rag.config import (
+from .config import (
     METADATA_DIR,
     EXTRACTED_DIR,
     CLEANED_DIR,
     CHUNKS_DIR
 )
 
-from backend.app.rag.preprocess import (
+from .preprocess import (
     clean_text,
     extract_clean_html,
     preprocess_document
 )
 
-from backend.app.rag.chunking import (
+from .chunking import (
     count_tokens,
     generate_hash,
     create_chunks,

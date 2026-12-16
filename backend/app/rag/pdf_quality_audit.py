@@ -8,7 +8,7 @@ import pdfplumber
 
 from pypdf import PdfReader
 
-from backend.app.rag.config import METADATA_DIR
+from .config import METADATA_DIR
 
 
 # Normalize text for comparison

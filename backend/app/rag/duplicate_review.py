@@ -4,7 +4,7 @@ import hashlib
 from collections import defaultdict, Counter
 from pathlib import Path
 
-from backend.app.rag.config import CHUNKS_DIR
+from .config import CHUNKS_DIR
 
 
 # Define input and output paths

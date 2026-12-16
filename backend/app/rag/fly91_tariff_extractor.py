@@ -7,7 +7,7 @@ from collections import Counter
 
 import pdfplumber
 
-from backend.app.rag.config import DATA_DIR, METADATA_DIR
+from .config import DATA_DIR, METADATA_DIR
 
 
 # Fly91 tariff configuration

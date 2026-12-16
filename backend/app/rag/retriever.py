@@ -7,7 +7,7 @@ import json
 import math
 import re
 
-from backend.app.rag.vector_store import VectorStore
+from .vector_store import VectorStore
 
 
 # Supported airline metadata values

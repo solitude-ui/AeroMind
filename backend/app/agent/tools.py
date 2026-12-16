@@ -1,7 +1,7 @@
 from langchain_core.tools import tool
 
 # Import Travelport API client functions
-from app.flight_services.travelport.client import search_flights_api, fetch_flight_status, book_flight_api, verify_price_api
+from ..flight_services.travelport.client import search_flights_api, fetch_flight_status, book_flight_api, verify_price_api
 
 
 @tool
@@ -47,7 +47,7 @@ def verify_price(offer_id: str):
 
 
 #Add Rag retreival tool
-from app.agent.rag_tools import retrieve_travel_information
+from .rag_tools import retrieve_travel_information
 
 
 tools = [

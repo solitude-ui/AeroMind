@@ -1,1 +1,0 @@
-with open(rontend/src/components/FlightCard.tsx, b) as f: data = f.read(); idx = data.find(b â); seq = data[idx:idx+3]; new_data = data.replace(seq, bxe2x82xb9); open(rontend/src/components/FlightCard.tsx, wb).write(new_data)

@@ -8,7 +8,7 @@ from collections import Counter
 
 import pdfplumber
 
-from backend.app.rag.config import METADATA_DIR
+from .config import METADATA_DIR
 
 
 TARGET_FILENAME = "Air_India_Tariff_Sheet_2026.pdf"

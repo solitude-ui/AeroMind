@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pdfplumber
 
-from backend.app.rag.config import (
+from .config import (
     DATA_DIR,
     METADATA_DIR
 )

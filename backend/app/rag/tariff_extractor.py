@@ -6,7 +6,7 @@ from collections import Counter
 
 import pdfplumber
 
-from backend.app.rag.config import METADATA_DIR
+from .config import METADATA_DIR
 
 
 # Target tariff document
