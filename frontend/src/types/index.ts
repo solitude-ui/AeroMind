@@ -125,7 +125,8 @@ export interface ChatMessage {
 export interface ChatResponse {
   session_id: string;
   reply: string;
-  sources: RagSource[];
+  status?: string;
+  sources?: RagSource[];
   tools_used?: string[];
 }
 
@@ -161,6 +162,18 @@ export interface BookingRequest {
   currency?: string;
   paymentMethod?: string;
   paymentStatus?: string;
+  bookingSessionId?: string;
+}
+
+export interface OtpSendResult {
+  bookingSessionId: string;
+  email: string;
+  expiresInSeconds: number;
+  resendCooldownSeconds: number;
+  resendCount: number;
+  resendsRemaining: number;
+  devOtp?: string | null;
+  message: string;
 }
 
 export interface TicketBooking {
@@ -184,6 +197,8 @@ export interface TicketBooking {
   currency?: string;
   paymentMethod?: string;
   paymentStatus?: string;
+  ticketPath?: string;
+  emailStatus?: string;
 }
 
 export interface ToastAlert {

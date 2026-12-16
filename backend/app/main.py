@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Query
 from typing import Optional
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 from .flight_services.travelport.client import fetch_flight_status, search_flights_api
 
 
@@ -41,7 +42,8 @@ app.include_router(
 # Configure CORS for frontend communication
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=['http://localhost:5173'],
+    allow_origins=[],
+    allow_origin_regex=r'https?://(localhost|127\.0\.0\.1)(:\d+)?',
     allow_methods=['*'],
     allow_headers=['*'],
 )
@@ -49,7 +51,7 @@ app.add_middleware(
 @app.get('/api/flights/status')
 async def get_flight_status(q: str = ''):
     # Always return a list to prevent .map() errors
-    data = fetch_flight_status(q)
+    data = await run_in_threadpool(fetch_flight_status, q)
     if isinstance(data, dict) and 'error' in data:
         return []
 
@@ -66,7 +68,15 @@ async def search_flights(
 ):
     # Ensure we return an array, even if empty or error
     try:
-        data = search_flights_api(from_iata or '', to_iata or '', depart_date or '2026-12-20', passengers=passengers, cabin=cabin, return_date=return_date)
+        data = await run_in_threadpool(
+            search_flights_api,
+            from_iata or '',
+            to_iata or '',
+            depart_date or '2026-12-20',
+            passengers=passengers,
+            cabin=cabin,
+            return_date=return_date,
+        )
         if isinstance(data, dict) and 'error' in data:
             return []
 

@@ -6,6 +6,7 @@ import {
   Flight,
   FlightStatusItem,
   FlightVerificationResult,
+  OtpSendResult,
   RagSource,
   SearchParams,
   TicketBooking,
@@ -16,37 +17,27 @@ import {
  * to the FastAPI backend. When empty, clean mock data is used automatically.
  */
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/$/, '');
+const FALLBACK_API_BASE_URL = (import.meta.env.VITE_FALLBACK_API_BASE_URL ?? '').trim().replace(/\/$/, '');
 
-const SIMULATED_DELAY_MS = 0;
+const API_TIMEOUT_MS = 8000;
+const CHAT_TIMEOUT_MS = 22000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-export const DATE_STRIP_OPTIONS: DateOption[] = [
-  { iso: '2026-08-06', label: '06 Aug', dayName: 'Thu', minPrice: 420 },
-  { iso: '2026-08-07', label: '07 Aug', dayName: 'Fri', minPrice: 465 },
-  { iso: '2026-08-08', label: '08 Aug', dayName: 'Sat', minPrice: 510 },
-  { iso: '2026-08-09', label: '09 Aug', dayName: 'Sun', minPrice: 485 },
-  { iso: '2026-08-10', label: '10 Aug', dayName: 'Mon', minPrice: 398 },
-  { iso: '2026-08-11', label: '11 Aug', dayName: 'Tue', minPrice: 412 },
-  { iso: '2026-08-12', label: '12 Aug', dayName: 'Wed', minPrice: 430 },
-  { iso: '2026-08-13', label: '13 Aug', dayName: 'Thu', minPrice: 445 },
-];
 
 
 // Generate date strip dynamically from departure date
 export function getDateStripOptions(selectedDate: string): DateOption[] {
-  const [year, month, day] = selectedDate.split('-').map(Number);
+  if (!selectedDate) return [];
 
+  const [year, month, day] = selectedDate.split('-').map(Number);
   const startDate = new Date(year, month - 1, day);
 
-  // Validate selected date
   if (
-    !selectedDate ||
     !Number.isFinite(startDate.getTime()) ||
     startDate.getFullYear() !== year ||
     startDate.getMonth() !== month - 1 ||
     startDate.getDate() !== day
   ) {
-    return DATE_STRIP_OPTIONS;
+    return [];
   }
 
   return Array.from({ length: 8 }, (_, index) => {
@@ -68,8 +59,7 @@ export function getDateStripOptions(selectedDate: string): DateOption[] {
       dayName: date.toLocaleDateString('en-US', {
         weekday: 'short',
       }),
-      // Demo prices; replace with real daily fare data when available.
-      minPrice: DATE_STRIP_OPTIONS[index].minPrice,
+      minPrice: 0,
     };
   });
 }
@@ -100,7 +90,7 @@ function getAirportMeta(iata: string) {
   );
 }
 
-const DELAY_DISCLAIMER =
+export const DELAY_DISCLAIMER =
   'Historical ML estimate based on airline, route, and departure window; not live ATC.';
 
 function buildMockFlights(params: SearchParams): Flight[] {
@@ -122,165 +112,7 @@ const dateShift = (day % 4) * 18;
   const isBusiness = params.cabin === 'Business';
   const cabinMultiplier = isBusiness ? 2.45 : 1;
 
-  const baseFlights: Array<{
-    id: string;
-    airlineName: string;
-    airlineCode: string;
-    airlineColor: string;
-    flightNumber: string;
-    departureTime: string;
-    arrivalTime: string;
-    duration: string;
-    stops: number;
-    stopLabel: string;
-    seatsAvailable: number;
-    transitIata?: string;
-    transitLayover?: string;
-    basePrice: number;
-    delayRisk: DelayRisk;
-    refundable: boolean;
-    refundLabel: string;
-    refundDetails: string;
-    wifi: boolean;
-    meals: string;
-  }> = [
-    {
-      id: `am-${fromIata}-${toIata}-104`,
-      airlineName: 'British Airways',
-      airlineCode: 'BA',
-      airlineColor: '#1E3A8A',
-      flightNumber: 'BA 178',
-      departureTime: '08:15',
-      arrivalTime: '20:05',
-      duration: '6h 50m',
-      stops: 0,
-      stopLabel: 'Nonstop',
-      seatsAvailable: 9,
-      basePrice: 448,
-      delayRisk: {
-        level: 'low',
-        probabilityPct: 11,
-        label: 'Low Risk · 11%',
-        disclaimer: DELAY_DISCLAIMER,
-        modelVersion: 'xgb-delay-v1-placeholder',
-      },
-      refundable: true,
-      refundLabel: 'Flexible Refundable',
-      refundDetails: 'Free changes up to 24h before departure; 90% refund on cancellation.',
-      wifi: true,
-      meals: '2 hot meals & drinks',
-    },
-    {
-      id: `am-${fromIata}-${toIata}-218`,
-      airlineName: 'Virgin Atlantic',
-      airlineCode: 'VS',
-      airlineColor: '#991B1B',
-      flightNumber: 'VS 046',
-      departureTime: '11:30',
-      arrivalTime: '23:25',
-      duration: '6h 55m',
-      stops: 0,
-      stopLabel: 'Nonstop',
-      seatsAvailable: 6,
-      basePrice: 418,
-      delayRisk: {
-        level: 'low',
-        probabilityPct: 14,
-        label: 'Low Risk · 14%',
-        disclaimer: DELAY_DISCLAIMER,
-        modelVersion: 'xgb-delay-v1-placeholder',
-      },
-      refundable: false,
-      refundLabel: 'Standard Change Fee',
-      refundDetails: '$75 change fee + fare difference; 24h risk-free cancellation.',
-      wifi: true,
-      meals: 'Hot meal & snack service',
-    },
-    {
-      id: `am-${fromIata}-${toIata}-309`,
-      airlineName: 'Delta Air Lines',
-      airlineCode: 'DL',
-      airlineColor: '#0F4C81',
-      flightNumber: 'DL 002',
-      departureTime: '14:40',
-      arrivalTime: '05:10',
-      duration: '9h 30m',
-      stops: 1,
-      stopLabel: '1 stop · BOS',
-      seatsAvailable: 4,
-      transitIata: 'BOS',
-      transitLayover: '1h 35m layover',
-      basePrice: 398,
-      delayRisk: {
-        level: 'moderate',
-        probabilityPct: 26,
-        label: 'Moderate · 26%',
-        disclaimer: DELAY_DISCLAIMER,
-        modelVersion: 'xgb-delay-v1-placeholder',
-      },
-      refundable: false,
-      refundLabel: 'Credit Voucher Eligible',
-      refundDetails: 'Cancel anytime before departure for full eCredit valid 12 months.',
-      wifi: true,
-      meals: 'Bistro meal & beverages',
-    },
-    {
-      id: `am-${fromIata}-${toIata}-412`,
-      airlineName: 'Lufthansa',
-      airlineCode: 'LH',
-      airlineColor: '#0B1F44',
-      flightNumber: 'LH 401',
-      departureTime: '17:55',
-      arrivalTime: '09:45',
-      duration: '10h 50m',
-      stops: 1,
-      stopLabel: '1 stop · FRA',
-      seatsAvailable: 5,
-      transitIata: 'FRA',
-      transitLayover: '2h 05m layover',
-      basePrice: 462,
-      delayRisk: {
-        level: 'elevated',
-        probabilityPct: 38,
-        label: 'Elevated · 38%',
-        disclaimer: DELAY_DISCLAIMER,
-        modelVersion: 'xgb-delay-v1-placeholder',
-      },
-      refundable: true,
-      refundLabel: 'Full Refundable',
-      refundDetails: '100% refundable up to 6h prior to departure; priority rebooking.',
-      wifi: true,
-      meals: 'Multi-course dining',
-    },
-    {
-      id: `am-${fromIata}-${toIata}-519`,
-      airlineName: 'Icelandair',
-      airlineCode: 'FI',
-      airlineColor: '#0369A1',
-      flightNumber: 'FI 614',
-      departureTime: '20:30',
-      arrivalTime: '11:40',
-      duration: '10h 10m',
-      stops: 1,
-      stopLabel: '1 stop · KEF',
-      seatsAvailable: 11,
-      transitIata: 'KEF',
-      transitLayover: '1h 20m layover',
-      basePrice: 389,
-      delayRisk: {
-        level: 'moderate',
-        probabilityPct: 22,
-        label: 'Moderate · 22%',
-        disclaimer: DELAY_DISCLAIMER,
-        modelVersion: 'xgb-delay-v1-placeholder',
-      },
-      refundable: false,
-      refundLabel: 'Basic Fare Rules',
-      refundDetails: 'Non-refundable after 24h; date change available for $95 fee.',
-      wifi: false,
-      meals: 'Complimentary soft drinks',
-    },
-  ];
+  const baseFlights: Array<any> = [];
 
   return baseFlights.map((item) => {
     const price = Math.round((item.basePrice + dateShift) * cabinMultiplier);
@@ -359,94 +191,90 @@ const dateShift = (day % 4) * 18;
   });
 }
 
-const MOCK_FLIGHT_STATUSES: FlightStatusItem[] = [
-  {
-    flightNumber: 'BA 178',
-    airlineName: 'British Airways',
-    airlineCode: 'BA',
-    route: 'JFK → LHR',
-    scheduledDeparture: '08:15',
-    estimatedDeparture: '08:15',
-    scheduledArrival: '20:05',
-    gate: 'B22',
-    terminal: 'T7',
-    status: 'On Time',
-    aircraft: 'Boeing 777-300ER',
-  },
-  {
-    flightNumber: 'VS 046',
-    airlineName: 'Virgin Atlantic',
-    airlineCode: 'VS',
-    route: 'JFK → LHR',
-    scheduledDeparture: '11:30',
-    estimatedDeparture: '11:40',
-    scheduledArrival: '23:25',
-    gate: 'A14',
-    terminal: 'T4',
-    status: 'Boarding',
-    aircraft: 'Airbus A350-1000',
-  },
-  {
-    flightNumber: 'LH 401',
-    airlineName: 'Lufthansa',
-    airlineCode: 'LH',
-    route: 'JFK → FRA',
-    scheduledDeparture: '17:55',
-    estimatedDeparture: '18:35',
-    scheduledArrival: '07:50',
-    gate: 'C08',
-    terminal: 'T1',
-    status: 'Delayed',
-    delayMinutes: 40,
-    aircraft: 'Boeing 747-8i',
-  },
-  {
-    flightNumber: 'DL 002',
-    airlineName: 'Delta Air Lines',
-    airlineCode: 'DL',
-    route: 'BOS → LHR',
-    scheduledDeparture: '19:10',
-    estimatedDeparture: '19:10',
-    scheduledArrival: '06:45',
-    gate: 'E04',
-    terminal: 'T4',
-    status: 'Departed',
-    aircraft: 'Airbus A330-900neo',
-  },
-];
+const MOCK_FLIGHT_STATUSES: FlightStatusItem[] = [];
 
-async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Calls the primary API. On timeout or error status, tries the fallback API
+ * (VITE_FALLBACK_API_BASE_URL) when it is set.
+ */
+async function apiFetch<T>(
+  path: string,
+  options?: RequestInit,
+  timeoutMs = API_TIMEOUT_MS
+): Promise<T> {
+  const bases = [API_BASE_URL, FALLBACK_API_BASE_URL].filter(Boolean);
+  if (!bases.length) {
+    throw new Error('No API base URL is configured.');
+  }
+
+  const requestOptions: RequestInit = {
+    ...options,
     headers: {
       'Content-Type': 'application/json',
       ...(options?.headers ?? {}),
     },
-    ...options,
-  });
+  };
 
-  if (!response.ok) {
-    const text = await response.text().catch(() => '');
-    throw new Error(text || `Request failed with status ${response.status}`);
+  let lastError: unknown = new Error('API request failed.');
+  for (const base of bases) {
+    try {
+      const response = await fetchWithTimeout(
+        `${base}${path}`,
+        requestOptions,
+        timeoutMs
+      );
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        let message = text || `Request failed with status ${response.status}`;
+        try {
+          const parsed = JSON.parse(text);
+          if (parsed && typeof parsed.detail === 'string') {
+            message = parsed.detail;
+          }
+        } catch {
+          // Keep raw text when the body is not JSON.
+        }
+        throw new Error(message);
+      }
+      return (await response.json()) as T;
+    } catch (err) {
+      lastError = err;
+    }
   }
-
-  return (await response.json()) as T;
+  throw lastError;
 }
 
-/** GET /api/flights/search */
-export async function searchFlights(params: SearchParams): Promise<Flight[]> {
-  if (API_BASE_URL) {
-    const query = new URLSearchParams({
-      from: extractIata(params.from, 'JFK'),
-      to: extractIata(params.to, 'LHR'),
-      depart_date: params.departDate,
-      passengers: String(params.passengers),
-      cabin: params.cabin,
-      ...(params.hasReturn && params.returnDate ? { return_date: params.returnDate } : {}),
-    });
-    return apiFetch<Flight[]>(`/api/flights/search?${query.toString()}`);
+/** Calls the API when configured. Uses local mock data if it fails or times out. */
+async function withOfflineFallback<T>(
+  remote: () => Promise<T>,
+  local: () => T | Promise<T>
+): Promise<T> {
+  if (!API_BASE_URL && !FALLBACK_API_BASE_URL) {
+    return local();
   }
+  try {
+    return await remote();
+  } catch (err) {
+    console.warn('AeroMind API unavailable; using offline fallback.', err);
+    return local();
+  }
+}
 
-  await sleep(SIMULATED_DELAY_MS);
+function localSearchFlights(params: SearchParams): Flight[] {
   const fromIata = extractIata(params.from, '');
   const toIata = extractIata(params.to, '');
   if (fromIata && toIata && fromIata === toIata) {
@@ -455,24 +283,29 @@ export async function searchFlights(params: SearchParams): Promise<Flight[]> {
   return buildMockFlights(params);
 }
 
+/** GET /api/flights/search */
+export async function searchFlights(params: SearchParams): Promise<Flight[]> {
+  const query = new URLSearchParams({
+    from: extractIata(params.from, 'JFK'),
+    to: extractIata(params.to, 'LHR'),
+    depart_date: params.departDate,
+    passengers: String(params.passengers),
+    cabin: params.cabin,
+    ...(params.hasReturn && params.returnDate ? { return_date: params.returnDate } : {}),
+  });
+
+  return withOfflineFallback(
+    () => apiFetch<Flight[]>(`/api/flights/search?${query.toString()}`),
+    () => localSearchFlights(params)
+  );
+}
+
 /** POST /api/flights/verify — Rechecks price & availability before booking */
 export async function verifyFlightOffer(
   flight: Flight,
   passengersCount: number
 ): Promise<FlightVerificationResult> {
-  if (API_BASE_URL) {
-    return apiFetch<FlightVerificationResult>('/api/flights/verify', {
-      method: 'POST',
-      body: JSON.stringify({
-        flight_id: flight.id,
-        expected_price: flight.price,
-        passengers_count: passengersCount,
-      }),
-    });
-  }
-
-  await sleep(260);
-  return {
+  const fallback = (): FlightVerificationResult => ({
     flightId: flight.id,
     available: true,
     verifiedPrice: flight.price,
@@ -480,44 +313,145 @@ export async function verifyFlightOffer(
     seatsRemaining: flight.seatsAvailable ?? 7,
     verifiedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     message: `Fare verified at $${flight.price}/passenger (${flight.seatsAvailable ?? 7} seats left).`,
-  };
+  });
+
+  return withOfflineFallback(
+    () =>
+      apiFetch<FlightVerificationResult>('/api/flights/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          flight_id: flight.id,
+          expected_price: flight.price,
+          passengers_count: passengersCount,
+        }),
+      }),
+    async () => {
+      await sleep(260);
+      return fallback();
+    }
+  );
 }
 
 /** POST /api/prediction/delay — ML delay risk inference endpoint */
 export async function predictDelay(flight: Flight): Promise<DelayRisk> {
-  if (API_BASE_URL) {
-    return apiFetch<DelayRisk>('/api/prediction/delay', {
-      method: 'POST',
-      body: JSON.stringify({
-        flight_id: flight.id,
-        airline_code: flight.airlineCode,
-        origin: flight.departureIata,
-        destination: flight.arrivalIata,
-        departure_time: flight.departureTime,
-        date: flight.date,
+  return withOfflineFallback(
+    () =>
+      apiFetch<DelayRisk>('/api/prediction/delay', {
+        method: 'POST',
+        body: JSON.stringify({
+          flight_id: flight.id,
+          airline_code: flight.airlineCode,
+          origin: flight.departureIata,
+          destination: flight.arrivalIata,
+          departure_time: flight.departureTime,
+          date: flight.date,
+        }),
       }),
-    });
-  }
-
-  await sleep(240);
-  return flight.delayRisk;
+    async () => {
+      await sleep(240);
+      return flight.delayRisk;
+    }
+  );
 }
 
 /** GET /api/flights/status */
 export async function getFlightStatus(query = ''): Promise<FlightStatusItem[]> {
-  if (API_BASE_URL) {
-    const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
-    return apiFetch<FlightStatusItem[]>(`/api/flights/status${qs}`);
-  }
+  const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
 
-  await sleep(250);
-  const q = query.trim().toLowerCase();
-  if (!q) return MOCK_FLIGHT_STATUSES;
-  return MOCK_FLIGHT_STATUSES.filter(
-    (item) =>
-      item.flightNumber.toLowerCase().includes(q) ||
-      item.airlineName.toLowerCase().includes(q) ||
-      item.route.toLowerCase().includes(q)
+  return withOfflineFallback(
+    () => apiFetch<FlightStatusItem[]>(`/api/flights/status${qs}`, undefined, 6000),
+    async () => {
+      await sleep(250);
+      const q = query.trim().toLowerCase();
+      if (!q) return MOCK_FLIGHT_STATUSES;
+      return MOCK_FLIGHT_STATUSES.filter(
+        (item) =>
+          item.flightNumber.toLowerCase().includes(q) ||
+          item.airlineName.toLowerCase().includes(q) ||
+          item.route.toLowerCase().includes(q)
+      );
+    }
+  );
+}
+
+/** POST /api/booking/otp/send — sends a 6-digit code to the passenger email */
+export async function sendBookingOtp(
+  email: string,
+  passengerName: string,
+  bookingSessionId?: string
+): Promise<OtpSendResult> {
+  return withOfflineFallback(
+    async () => {
+      const res = await apiFetch<{
+        booking_session_id: string;
+        email: string;
+        expires_in_seconds: number;
+        resend_cooldown_seconds: number;
+        resend_count: number;
+        resends_remaining: number;
+        dev_otp?: string | null;
+        message: string;
+      }>('/api/booking/otp/send', {
+        method: 'POST',
+        body: JSON.stringify({
+          email,
+          passenger_name: passengerName,
+          booking_session_id: bookingSessionId,
+        }),
+      });
+      return {
+        bookingSessionId: res.booking_session_id,
+        email: res.email,
+        expiresInSeconds: res.expires_in_seconds,
+        resendCooldownSeconds: res.resend_cooldown_seconds,
+        resendCount: res.resend_count,
+        resendsRemaining: res.resends_remaining,
+        devOtp: res.dev_otp,
+        message: res.message,
+      };
+    },
+    async () => {
+      await sleep(320);
+      return {
+        bookingSessionId: bookingSessionId ?? `local-${Date.now()}`,
+        email,
+        expiresInSeconds: 300,
+        resendCooldownSeconds: 30,
+        resendCount: bookingSessionId ? 1 : 0,
+        resendsRemaining: 4,
+        devOtp: null,
+        message: `Offline mode: use any 6-digit code for ${email}.`,
+      };
+    }
+  );
+}
+
+/** POST /api/booking/otp/verify — verifies the code on the backend */
+export async function verifyBookingOtp(
+  email: string,
+  otp: string,
+  bookingSessionId: string
+): Promise<{ verified: boolean; message: string }> {
+  return withOfflineFallback(
+    async () => {
+      const res = await apiFetch<{
+        verified: boolean;
+        booking_session_id: string;
+        message: string;
+      }>('/api/booking/otp/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          email,
+          otp,
+          booking_session_id: bookingSessionId,
+        }),
+      });
+      return { verified: res.verified, message: res.message };
+    },
+    async () => {
+      await sleep(260);
+      return { verified: true, message: 'Offline mode: email verified.' };
+    }
   );
 }
 
@@ -526,42 +460,55 @@ export async function createBooking(
   flight: Flight,
   payload: BookingRequest
 ): Promise<TicketBooking> {
-  if (API_BASE_URL) {
-    return apiFetch<TicketBooking>('/api/booking/create', {
-      method: 'POST',
-      body: JSON.stringify({
-        flight_id: flight.id,
-        passenger_name: payload.passengerName,
-        passenger_email: payload.passengerEmail,
-        passenger_phone: payload.passengerPhone,
-        seat_preference: payload.seatPreference,
-        passengers_count: payload.passengersCount,
+  return withOfflineFallback(
+    () =>
+      apiFetch<TicketBooking>('/api/booking/create', {
+        method: 'POST',
+        body: JSON.stringify({
+          flight_id: flight.id,
+          flight,
+          passenger_name: payload.passengerName,
+          passenger_email: payload.passengerEmail,
+          passenger_phone: payload.passengerPhone,
+          seat_preference: payload.seatPreference,
+          passengers: payload.passengers,
+          passengers_count: payload.passengersCount,
+          total_price: flight.price * payload.passengersCount,
+          currency: flight.currency,
+          booking_session_id: payload.bookingSessionId,
+        }),
       }),
-    });
-  }
-
-  await sleep(420);
-  const randomCode = Math.random().toString(36).substring(2, 7).toUpperCase();
-  return {
-    bookingRef: `AM-${randomCode}`,
-    createdAt: new Date().toISOString(),
-    isTestBooking: true,
-    status: 'CONFIRMED_TEST',
-    flight,
-    passengerName: payload.passengerName,
-    passengerEmail: payload.passengerEmail,
-    seatPreference: payload.seatPreference,
-    passengersCount: payload.passengersCount,
-    totalPrice: flight.price * payload.passengersCount,
-  };
+    async () => {
+      await sleep(420);
+      const randomCode = Math.random().toString(36).substring(2, 7).toUpperCase();
+      return {
+        bookingRef: `AM-${randomCode}`,
+        createdAt: new Date().toISOString(),
+        isTestBooking: true,
+        status: 'CONFIRMED_TEST',
+        flight,
+        passengerName: payload.passengerName,
+        passengerEmail: payload.passengerEmail,
+        seatPreference: payload.seatPreference,
+        passengersCount: payload.passengersCount,
+        totalPrice: flight.price * payload.passengersCount,
+      };
+    }
+  );
 }
 
 /** GET /api/booking/{reference} */
 export async function getBookingByReference(
   reference: string
 ): Promise<TicketBooking | null> {
-  if (API_BASE_URL) {
-    return apiFetch<TicketBooking>(`/api/booking/${encodeURIComponent(reference)}`);
+  if (API_BASE_URL || FALLBACK_API_BASE_URL) {
+    try {
+      return await apiFetch<TicketBooking>(
+        `/api/booking/${encodeURIComponent(reference)}`
+      );
+    } catch (err) {
+      console.warn('Booking lookup failed; using offline fallback.', err);
+    }
   }
   return null;
 }
@@ -571,24 +518,21 @@ export async function retrieveTravelDocs(
   query: string,
   topK = 3
 ): Promise<RagSource[]> {
-  if (API_BASE_URL) {
-    const res = await apiFetch<{ sources: RagSource[] }>('/api/rag/retrieve', {
-      method: 'POST',
-      body: JSON.stringify({ query, top_k: topK }),
-    });
-    return res.sources;
-  }
+  const fallback = (): RagSource[] => [];
 
-  await sleep(220);
-  return [
-    {
-      id: 'src-rag-placeholder',
-      title: 'AeroMind Travel Policy Knowledge Base',
-      section: 'Retrieved Policy Chunk (Mock)',
-      score: 0.91,
-      snippet: `Mock RAG result for "${query}". Connect ChromaDB + Gemini Embeddings in backend/app/rag/pipeline.py.`,
+  return withOfflineFallback(
+    async () => {
+      const res = await apiFetch<{ sources: RagSource[] }>('/api/rag/retrieve', {
+        method: 'POST',
+        body: JSON.stringify({ query, top_k: topK }),
+      });
+      return res.sources;
     },
-  ];
+    async () => {
+      await sleep(220);
+      return fallback();
+    }
+  );
 }
 
 /** POST /api/chat — Agentic RAG (LangGraph + ChromaDB + Tools) */
@@ -597,22 +541,30 @@ export async function sendChatMessage(
   sessionId: string,
   selectedFlight?: Flight | null
 ): Promise<ChatResponse> {
-  if (API_BASE_URL) {
-    return apiFetch<ChatResponse>('/api/chat', {
-      method: 'POST',
-      body: JSON.stringify({
-        message,
-        session_id: sessionId,
-        context: selectedFlight
-          ? {
-              flight_id: selectedFlight.id,
-              flight_number: selectedFlight.flightNumber,
-              route: `${selectedFlight.departureIata}-${selectedFlight.arrivalIata}`,
-              cabin: selectedFlight.cabin,
-            }
-          : undefined,
-      }),
-    });
+  if (API_BASE_URL || FALLBACK_API_BASE_URL) {
+    try {
+      return await apiFetch<ChatResponse>(
+        '/api/chat',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            message,
+            session_id: sessionId,
+            context: selectedFlight
+              ? {
+                  flight_id: selectedFlight.id,
+                  flight_number: selectedFlight.flightNumber,
+                  route: `${selectedFlight.departureIata}-${selectedFlight.arrivalIata}`,
+                  cabin: selectedFlight.cabin,
+                }
+              : undefined,
+          }),
+        },
+        CHAT_TIMEOUT_MS
+      );
+    } catch (err) {
+      console.warn('Chat API unavailable; using offline fallback.', err);
+    }
   }
 
   await sleep(580);

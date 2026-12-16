@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   BookingRequest,
   ChatMessage,
@@ -10,20 +10,40 @@ import {
   ToastAlert,
 } from './types';
 import {
-  DATE_STRIP_OPTIONS,
+  getDateStripOptions,
   createBooking,
   searchFlights,
   sendChatMessage,
 } from './services/api';
 import { Sidebar } from './components/Sidebar';
-import { FlightDetailsPanel } from './components/FlightDetailsPanel';
-import { BookingModal } from './components/BookingModal';
 import { ToastContainer } from './components/ToastContainer';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AssistantPanel } from './chatbot/AssistantPanel';
-import { BookingsPage } from './pages/BookingsPage';
-import { FlightStatusPage } from './pages/FlightStatusPage';
-import { MyTicketsPage } from './pages/MyTicketsPage';
+
+// Split heavy panels and pages into separate chunks for a faster build and load.
+const FlightDetailsPanel = lazy(() =>
+  import('./components/FlightDetailsPanel').then((m) => ({ default: m.FlightDetailsPanel }))
+);
+const BookingModal = lazy(() =>
+  import('./components/BookingModal').then((m) => ({ default: m.BookingModal }))
+);
+const AssistantPanel = lazy(() =>
+  import('./chatbot/AssistantPanel').then((m) => ({ default: m.AssistantPanel }))
+);
+const BookingsPage = lazy(() =>
+  import('./pages/BookingsPage').then((m) => ({ default: m.BookingsPage }))
+);
+const FlightStatusPage = lazy(() =>
+  import('./pages/FlightStatusPage').then((m) => ({ default: m.FlightStatusPage }))
+);
+const MyTicketsPage = lazy(() =>
+  import('./pages/MyTicketsPage').then((m) => ({ default: m.MyTicketsPage }))
+);
+
+const PanelFallback = () => (
+  <div className="flex h-full items-center justify-center p-6 text-xs text-slate-400">
+    Loading...
+  </div>
+);
 
 function createSessionId(): string {
   return `sess_${Math.random().toString(36).slice(2, 10)}`;
@@ -51,18 +71,29 @@ export function App() {
   const [aiFocusTrigger, setAiFocusTrigger] = useState(0);
 
   // Search, flights & comparison state
+  const getTodayIso = (): string => {
+    const today = new Date();
+    return [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0'),
+    ].join('-');
+  };
+  const defaultDepart = getTodayIso();
+  const defaultDates = getDateStripOptions(defaultDepart);
+
   const [searchParams, setSearchParams] = useState<SearchParams>({
-  from: 'New York (JFK)',
-  to: 'London (LHR)',
-  departDate: DATE_STRIP_OPTIONS[0].iso,
-  hasReturn: false,
-  returnDate: DATE_STRIP_OPTIONS[4].iso,
-  passengers: 1,
-  adultCount: 1,
-  childCount: 0,
-  infantCount: 0,
-  cabin: 'Economy',
-});
+    from: '',
+    to: '',
+    departDate: defaultDepart,
+    hasReturn: false,
+    returnDate: defaultDates[4] ? defaultDates[4].iso : defaultDepart,
+    passengers: 1,
+    adultCount: 1,
+    childCount: 0,
+    infantCount: 0,
+    cabin: 'Economy',
+  });
   const [flights, setFlights] = useState<Flight[]>([]);
   const [selectedFlight, setSelectedFlight] = useState<Flight | null>(null);
   const [comparedFlights, setComparedFlights] = useState<Flight[]>([]);
@@ -188,6 +219,11 @@ const handleSelectNav = (nav: NavSection) => {
     return ticket;
   };
 
+  const handleDeleteTicket = (bookingRef: string) => {
+    setTickets((prev) => prev.filter((t) => t.bookingRef !== bookingRef));
+    pushToast('info', `Test Booking ${bookingRef} deleted.`);
+  };
+
   const handleSendChat = async (text: string) => {
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -252,33 +288,37 @@ const handleSelectNav = (nav: NavSection) => {
       <main className="thin-scrollbar flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6">
         <div className="mx-auto max-w-3xl space-y-4">
           <ErrorBoundary fallbackTitle="Unable to render this workspace view">
-            {activeNav === 'status' ? (
-              <FlightStatusPage onError={(msg) => pushToast('error', msg)} />
-            ) : activeNav === 'tickets' ? (
-              <MyTicketsPage
-                tickets={tickets}
-                onGoToBookings={() => handleSelectNav('bookings')}
-              />
-            ) : (
-              <BookingsPage
-                searchParams={searchParams}
-                flights={flights}
-                selectedFlight={selectedFlight}
-                comparedFlights={comparedFlights}
-                flightsLoading={flightsLoading}
-                flightsError={flightsError}
-                onSearchParamsChange={setSearchParams}
-                onSwapAirports={handleSwapAirports}
-                onSearch={() => void runFlightSearch(searchParams)}
-                onSelectDate={handleSelectDate}
-                onSelectFlight={handleSelectFlight}
-                onToggleCompare={handleToggleCompare}
-                onRemoveCompare={(id) =>
-                  setComparedFlights((prev) => prev.filter((f) => f.id !== id))
-                }
-                onClearCompare={() => setComparedFlights([])}
-              />
-            )}
+            <Suspense fallback={<PanelFallback />}>
+              {activeNav === 'status' ? (
+                <FlightStatusPage onError={(msg) => pushToast('error', msg)} />
+              ) : activeNav === 'tickets' ? (
+                <MyTicketsPage
+                  tickets={tickets}
+                  onGoToBookings={() => handleSelectNav('bookings')}
+                  onDeleteTicket={handleDeleteTicket}
+                  onAskAi={handleOpenAiAssistant}
+                />
+              ) : (
+                <BookingsPage
+                  searchParams={searchParams}
+                  flights={flights}
+                  selectedFlight={selectedFlight}
+                  comparedFlights={comparedFlights}
+                  flightsLoading={flightsLoading}
+                  flightsError={flightsError}
+                  onSearchParamsChange={setSearchParams}
+                  onSwapAirports={handleSwapAirports}
+                  onSearch={() => void runFlightSearch(searchParams)}
+                  onSelectDate={handleSelectDate}
+                  onSelectFlight={handleSelectFlight}
+                  onToggleCompare={handleToggleCompare}
+                  onRemoveCompare={(id) =>
+                    setComparedFlights((prev) => prev.filter((f) => f.id !== id))
+                  }
+                  onClearCompare={() => setComparedFlights([])}
+                />
+              )}
+            </Suspense>
           </ErrorBoundary>
         </div>
       </main>
@@ -314,39 +354,44 @@ const handleSelectNav = (nav: NavSection) => {
 
         <div className="min-h-0 flex-1">
           <ErrorBoundary fallbackTitle="Right panel error">
-            {rightTab === 'details' ? (
-              <FlightDetailsPanel
-                flight={selectedFlight}
-                passengers={searchParams.passengers}
-                onChooseFlight={() => setBookingModalOpen(true)}
-              />
-            ) : (
-              <AssistantPanel
-                messages={messages}
-                sessionId={sessionId}
-                isLoading={chatLoading}
-                selectedFlight={selectedFlight}
-                focusTrigger={aiFocusTrigger}
-                onSendMessage={(text) => void handleSendChat(text)}
-                onResetSession={handleResetSession}
-              />
-            )}
+            <Suspense fallback={<PanelFallback />}>
+              {rightTab === 'details' ? (
+                <FlightDetailsPanel
+                  flight={selectedFlight}
+                  passengers={searchParams.passengers}
+                  onChooseFlight={() => setBookingModalOpen(true)}
+                />
+              ) : (
+                <AssistantPanel
+                  messages={messages}
+                  sessionId={sessionId}
+                  isLoading={chatLoading}
+                  selectedFlight={selectedFlight}
+                  focusTrigger={aiFocusTrigger}
+                  onSendMessage={(text) => void handleSendChat(text)}
+                  onResetSession={handleResetSession}
+                />
+              )}
+            </Suspense>
           </ErrorBoundary>
         </div>
       </aside>
 
       {/* Booking Confirmation Modal (Test Booking) */}
-      {/* Booking Confirmation Modal (Test Booking) */}
-<BookingModal
-  flight={selectedFlight}
-  passengersCount={searchParams.passengers}
-  adultCount={searchParams.adultCount}
-  childCount={searchParams.childCount}
-  infantCount={searchParams.infantCount}
-  isOpen={bookingModalOpen}
-  onClose={() => setBookingModalOpen(false)}
-  onConfirmBooking={handleConfirmBooking}
-/>
+      {bookingModalOpen && (
+        <Suspense fallback={null}>
+          <BookingModal
+            flight={selectedFlight}
+            passengersCount={searchParams.passengers}
+            adultCount={searchParams.adultCount}
+            childCount={searchParams.childCount}
+            infantCount={searchParams.infantCount}
+            isOpen={bookingModalOpen}
+            onClose={() => setBookingModalOpen(false)}
+            onConfirmBooking={handleConfirmBooking}
+          />
+        </Suspense>
+      )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
