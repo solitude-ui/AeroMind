@@ -1,32 +1,32 @@
 {
   "total_documents": 147,
   "cleaned_documents": 147,
-  "total_cleaned_sections": 809,
-  "chunks_before_deduplication": 1528,
+  "total_cleaned_sections": 808,
+  "chunks_before_deduplication": 1493,
   "duplicates_removed": 0,
-  "final_chunks": 1528,
+  "final_chunks": 1493,
   "chunk_size": 1024,
   "chunk_overlap": 150,
   "tokenizer": "cl100k_base",
   "minimum_tokens": 26,
   "maximum_tokens": 1023,
-  "average_tokens": 559.82,
-  "total_tokens": 855408,
+  "average_tokens": 551.96,
+  "total_tokens": 824074,
   "airline_distribution": {
     "Star_Air": 78,
     "Air_India_Express": 298,
-    "Akasa_Air": 204,
-    "Air_India": 209,
+    "Akasa_Air": 203,
+    "Air_India": 188,
     "IndiGo": 302,
-    "SpiceJet": 126,
+    "SpiceJet": 114,
     "Fly91": 104,
-    "Alliance_Air": 207
+    "Alliance_Air": 206
   },
   "category_distribution": {
-    "cancellation_refund": 1045,
-    "checkin": 41,
-    "baggage": 197,
-    "travel_faqs": 245
+    "cancellation_refund": 1040,
+    "checkin": 33,
+    "baggage": 185,
+    "travel_faqs": 235
   },
   "errors": 0,
   "validation_checks": {

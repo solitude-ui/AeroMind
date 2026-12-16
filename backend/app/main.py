@@ -67,3 +67,7 @@ async def search_flights(
     except Exception:
         return []
 
+# Member 1: Register airline policy RAG endpoints
+from .rag.router import router as rag_router
+
+app.include_router(rag_router, prefix="/api")
