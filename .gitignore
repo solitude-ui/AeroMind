@@ -40,5 +40,17 @@ repomix-output.xml
 **/.env
 **/.env.*
 !.env.example
+# Backup files
+*.bak
+
+# Local RAG vector database
+backend/data/chroma_db/
+
+# Airline verification ZIP packages
+/*_Verification_Package.zip
+/Alliance_Air_Latest_Sources.zip
+
+# Local RAG checkpoints
+AeroMind_Checkpoints/
 # Local mock bookings (backend also mirrors to Supabase when configured)
 backend/data/bookings.json

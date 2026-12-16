@@ -1,16 +1,6 @@
-
 import json
-import re
-import hashlib
-import tiktoken
 
-from pathlib import Path
 from collections import Counter
-from bs4 import BeautifulSoup
-
-from langchain_text_splitters import (
-    RecursiveCharacterTextSplitter
-)
 
 from backend.app.rag.config import (
     METADATA_DIR,
@@ -19,185 +9,21 @@ from backend.app.rag.config import (
     CHUNKS_DIR
 )
 
+from backend.app.rag.preprocess import (
+    clean_text,
+    extract_clean_html,
+    preprocess_document
+)
 
-# Configure chunking
-CHUNK_SIZE = 1024
-CHUNK_OVERLAP = 150
-
-tokenizer = tiktoken.get_encoding("cl100k_base")
-
-
-# Count proxy tokens
-def count_tokens(text):
-
-    return len(
-        tokenizer.encode(
-            text,
-            disallowed_special=()
-        )
-    )
-
-
-# Configure recursive text splitter
-splitter = RecursiveCharacterTextSplitter(
-    chunk_size=CHUNK_SIZE,
-    chunk_overlap=CHUNK_OVERLAP,
-    length_function=count_tokens,
-    separators=[
-        "\n\n",
-        "\n",
-        ". ",
-        " ",
-        ""
-    ],
-    keep_separator=True
+from backend.app.rag.chunking import (
+    count_tokens,
+    generate_hash,
+    create_chunks,
+    CHUNK_SIZE,
+    CHUNK_OVERLAP
 )
 
 
-# Generate stable identifiers
-def generate_hash(text):
-
-    return hashlib.sha256(
-        text.encode("utf-8")
-    ).hexdigest()
-
-
-# Clean text without removing policy values
-def clean_text(text):
-
-    text = text.replace("\u00a0", " ")
-    text = text.replace("\u200b", "")
-    text = text.replace("\ufeff", "")
-    text = text.replace("\r\n", "\n")
-    text = text.replace("\r", "\n")
-
-    text = re.sub(r"[ \t]+", " ", text)
-
-    lines = [
-        line.strip()
-        for line in text.splitlines()
-    ]
-
-    cleaned_lines = []
-
-    boilerplate = {
-        "skip to main content",
-        "skip to content",
-        "accept all cookies",
-        "cookie settings",
-        "back to top",
-        "quick links",
-        "let's stay connected",
-        "all rights reserved"
-    }
-
-    for line in lines:
-
-        if line.lower() in boilerplate:
-            continue
-
-        cleaned_lines.append(line)
-
-    text = "\n".join(cleaned_lines)
-
-    text = re.sub(r"\n{3,}", "\n\n", text)
-
-    return text.strip()
-
-
-# Extract HTML with table and link preservation
-def extract_clean_html(file_path):
-
-    soup = BeautifulSoup(
-        file_path.read_text(
-            encoding="utf-8",
-            errors="replace"
-        ),
-        "html.parser"
-    )
-
-    # Remove common non-policy elements
-    for tag in soup.find_all([
-        "script",
-        "style",
-        "noscript",
-        "iframe",
-        "svg",
-        "nav",
-        "footer"
-    ]):
-
-        tag.decompose()
-
-    # Preserve table rows and merged cell information
-    for table in soup.find_all("table"):
-
-        rows = []
-
-        for row in table.find_all("tr"):
-
-            if row.find_parent("table") is not table:
-                continue
-
-            cells = []
-
-            for cell in row.find_all(
-                ["th", "td"],
-                recursive=False
-            ):
-
-                value = cell.get_text(
-                    " ",
-                    strip=True
-                )
-
-                rowspan = cell.get("rowspan", "1")
-                colspan = cell.get("colspan", "1")
-
-                if rowspan != "1":
-                    value += f" [rowspan={rowspan}]"
-
-                if colspan != "1":
-                    value += f" [colspan={colspan}]"
-
-                cells.append(value)
-
-            if cells:
-                rows.append(" | ".join(cells))
-
-        replacement = soup.new_tag("pre")
-
-        replacement.string = (
-            "\n[TABLE]\n"
-            + "\n".join(rows)
-            + "\n[/TABLE]\n"
-        )
-
-        table.replace_with(replacement)
-
-    # Preserve meaningful links
-    for link in soup.find_all("a", href=True):
-
-        label = link.get_text(" ", strip=True)
-        href = link["href"]
-
-        if label and href.startswith(
-            ("https://", "http://")
-        ):
-
-            link.replace_with(
-                f"{label} ({href})"
-            )
-
-    # Preserve complete body content
-    body = soup.body or soup
-
-    return clean_text(
-        body.get_text("\n", strip=True)
-    )
-
-
-# Save JSON safely
 def save_json(path, data):
 
     path.parent.mkdir(
@@ -219,181 +45,6 @@ def save_json(path, data):
     temp_path.replace(path)
 
 
-# Create cleaned document sections
-def preprocess_document(metadata, extracted):
-
-    file_path = Path(metadata["file_path"])
-
-    sections = extracted.get("sections", [])
-
-    # Improve HTML extraction
-    if file_path.suffix.lower() in {".html", ".htm"}:
-
-        html_text = extract_clean_html(file_path)
-
-        if html_text:
-
-            sections = [{
-                "page_number": None,
-                "section_title": extracted.get(
-                    "title",
-                    metadata["filename"]
-                ),
-                "content_type": "html_text",
-                "text": html_text,
-                "requires_semantic_review": True
-            }]
-
-    cleaned_sections = []
-
-    # Clean each section and preserve its metadata
-    for index, section in enumerate(sections):
-
-        text = clean_text(
-            section.get("text", "")
-        )
-
-        # Remove known website footer from travel guide
-        if (
-            metadata["filename"]
-            == "Alliance_Air_Checkin_Travel_Guide.pdf"
-            and section.get("page_number") == 3
-        ):
-
-            footer_position = text.find(
-                "Awards\nPress Releases"
-            )
-
-            if footer_position != -1:
-
-                text = text[:footer_position].strip()
-
-        if not text:
-            continue
-
-        section_metadata = {
-            key: value
-            for key, value in section.items()
-            if key not in {
-                "text",
-                "character_count"
-            }
-        }
-
-        section_metadata.update({
-            "section_index": index,
-            "text": text,
-            "character_count": len(text),
-            "token_count": count_tokens(text),
-            "verification_status": "PENDING",
-            "retrieval_eligible": False,
-            "requires_semantic_review": True
-        })
-
-        cleaned_sections.append(
-            section_metadata
-        )
-
-    return cleaned_sections
-
-
-# Create final chunks
-def create_chunks(metadata, extracted, sections):
-
-    chunks = []
-
-    for section in sections:
-
-        text = section["text"]
-
-        # Keep small policy sections intact
-        if count_tokens(text) <= CHUNK_SIZE:
-
-            pieces = [text]
-
-        else:
-
-            pieces = splitter.split_text(text)
-
-        for index, piece in enumerate(pieces):
-
-            piece = piece.strip()
-
-            if not piece:
-                continue
-
-            token_count = count_tokens(piece)
-
-            if token_count > CHUNK_SIZE:
-
-                raise ValueError(
-                    "Chunk exceeds token limit"
-                )
-
-            # Generate unique chunk identity
-            chunk_id = generate_hash(
-                f"{metadata['document_id']}:"
-                f"{section['section_index']}:"
-                f"{index}:{piece}"
-            )
-
-            chunk = {
-                "chunk_id": chunk_id,
-                "document_id": metadata["document_id"],
-                "airline": metadata["airline"],
-                "category": metadata["category"],
-                "filename": metadata["filename"],
-                "document_title": extracted.get(
-                    "title",
-                    metadata["filename"]
-                ),
-                "source_url": metadata.get(
-                    "source_url"
-                ),
-                "candidate_source_url": metadata.get(
-                    "candidate_source_url"
-                ),
-                "source_verification": metadata.get(
-                    "source_verification"
-                ),
-                "file_hash": metadata["file_hash"],
-                "page_number": section.get(
-                    "page_number"
-                ),
-                "section_title": section.get(
-                    "section_title"
-                ),
-                "content_type": section.get(
-                    "content_type"
-                ),
-                "section_index": section[
-                    "section_index"
-                ],
-                "chunk_index": index,
-                "text": piece,
-                "character_count": len(piece),
-                "token_count": token_count,
-                "content_hash": generate_hash(piece),
-                "verification_status": "PENDING",
-                "retrieval_eligible": False,
-                "requires_semantic_review": True,
-                "section_metadata": {
-                    key: value
-                    for key, value in section.items()
-                    if key not in {
-                        "text",
-                        "character_count",
-                        "token_count"
-                    }
-                }
-            }
-
-            chunks.append(chunk)
-
-    return chunks
-
-
-# Run complete preprocessing and chunking
 def run_pipeline():
 
     metadata_paths = sorted(
@@ -719,5 +370,4 @@ def run_pipeline():
 
 
 if __name__ == "__main__":
-
     run_pipeline()
