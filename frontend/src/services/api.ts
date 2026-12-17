@@ -3,6 +3,7 @@ import {
   ChatResponse,
   DateOption,
   DelayRisk,
+  DelayRiskLevel,
   Flight,
   FlightStatusItem,
   FlightVerificationResult,
@@ -332,26 +333,111 @@ export async function verifyFlightOffer(
   );
 }
 
-/** POST /api/prediction/delay — ML delay risk inference endpoint */
+interface DelayApiPrediction {
+  flight_id?: string | null;
+  delay_probability: number;
+  delay_percent: number;
+  base_rate_percent: number;
+  vs_average_pp: number;
+  risk_tier: 'Low' | 'Medium' | 'High';
+  top_factors: Array<{ factor: string; effect: string; impact_pct_points: number }>;
+  estimator_version?: string;
+  disclaimer: string;
+}
+
+const DELAY_RISK_LEVEL: Record<string, DelayRiskLevel> = {
+  Low: 'low',
+  Medium: 'moderate',
+  High: 'elevated',
+};
+
+/** Build the local departure datetime (YYYY-MM-DDTHH:MM:00) for the delay model. */
+function flightDepartureDateTime(flight: Flight): string | null {
+  if (!flight.date || !flight.departureTime) return null;
+  const match = /^(\d{1,2}):(\d{2})/.exec(flight.departureTime.trim());
+  if (!match) return null;
+  return `${flight.date}T${match[1].padStart(2, '0')}:${match[2]}:00`;
+}
+
+function toDelayRisk(p: DelayApiPrediction): DelayRisk {
+  return {
+    level: DELAY_RISK_LEVEL[p.risk_tier] ?? 'low',
+    probabilityPct: p.delay_percent,
+    label: `${p.risk_tier} Risk - ${p.delay_percent}%`,
+    disclaimer: p.disclaimer || DELAY_DISCLAIMER,
+    modelVersion: p.estimator_version,
+    riskTier: p.risk_tier,
+    vsAveragePp: p.vs_average_pp,
+    baseRatePct: p.base_rate_percent,
+    topFactors: p.top_factors,
+  };
+}
+
+/** POST /api/prediction/delay — ML delay risk for one flight */
 export async function predictDelay(flight: Flight): Promise<DelayRisk> {
+  const departureDatetime = flightDepartureDateTime(flight);
+  if (!departureDatetime) return flight.delayRisk;
   return withOfflineFallback(
-    () =>
-      apiFetch<DelayRisk>('/api/prediction/delay', {
+    async () => {
+      const res = await apiFetch<DelayApiPrediction>('/api/prediction/delay', {
         method: 'POST',
         body: JSON.stringify({
           flight_id: flight.id,
-          airline_code: flight.airlineCode,
+          airline: flight.airlineName || flight.airlineCode,
           origin: flight.departureIata,
           destination: flight.arrivalIata,
-          departure_time: flight.departureTime,
-          date: flight.date,
+          departure_datetime: departureDatetime,
         }),
-      }),
+      });
+      return toDelayRisk(res);
+    },
     async () => {
       await sleep(240);
       return flight.delayRisk;
     }
   );
+}
+
+/** POST /api/prediction/delay/batch — ML delay risk for a list of flights */
+export async function predictDelayBatch(
+  flights: Flight[]
+): Promise<Record<string, DelayRisk>> {
+  const risks: Record<string, DelayRisk> = {};
+  if (!flights.length || (!API_BASE_URL && !FALLBACK_API_BASE_URL)) return risks;
+
+  const payload = flights
+    .map((flight) => {
+      const departureDatetime = flightDepartureDateTime(flight);
+      if (!departureDatetime) return null;
+      return {
+        flight_id: flight.id,
+        airline: flight.airlineName || flight.airlineCode,
+        origin: flight.departureIata,
+        destination: flight.arrivalIata,
+        departure_datetime: departureDatetime,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+  if (!payload.length) return risks;
+
+  try {
+    const res = await apiFetch<{ predictions: DelayApiPrediction[] }>(
+      '/api/prediction/delay/batch',
+      {
+        method: 'POST',
+        body: JSON.stringify({ flights: payload }),
+      },
+      12000
+    );
+    for (const prediction of res.predictions ?? []) {
+      if (prediction.flight_id) {
+        risks[prediction.flight_id] = toDelayRisk(prediction);
+      }
+    }
+  } catch (err) {
+    console.warn('Delay model unavailable; keeping default delay risk.', err);
+  }
+  return risks;
 }
 
 /** GET /api/flights/status */

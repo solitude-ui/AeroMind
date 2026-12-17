@@ -12,6 +12,7 @@ import {
 import {
   getDateStripOptions,
   createBooking,
+  predictDelayBatch,
   searchFlights,
   sendChatMessage,
   streamChatMessage,
@@ -127,6 +128,21 @@ export function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const applyDelayRisks = async (list: Flight[]) => {
+    const risks = await predictDelayBatch(list);
+    if (!Object.keys(risks).length) return;
+    const withRisk = (flight: Flight): Flight =>
+      risks[flight.id] ? { ...flight, delayRisk: risks[flight.id] } : flight;
+    const ids = new Set(list.map((f) => f.id));
+    setFlights((prev) =>
+      prev
+        .map((f) => (ids.has(f.id) ? withRisk(f) : f))
+        .sort((a, b) => a.delayRisk.probabilityPct - b.delayRisk.probabilityPct)
+    );
+    setSelectedFlight((prev) => (prev && risks[prev.id] ? withRisk(prev) : prev));
+    setComparedFlights((prev) => prev.map((f) => (risks[f.id] ? withRisk(f) : f)));
+  };
+
   const runFlightSearch = async (paramsToUse: SearchParams) => {
     setFlightsLoading(true);
     setFlightsError(null);
@@ -138,6 +154,7 @@ export function App() {
         if (!results.length) return null;
         return results.find((f) => f.id === prev?.id) ?? results[0];
       });
+      void applyDelayRisks(results);
     } catch (err) {
       const msg =
         err instanceof Error

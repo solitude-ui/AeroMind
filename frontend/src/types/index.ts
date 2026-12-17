@@ -18,12 +18,22 @@ export interface PassengerDetails {
   seatPreference: SeatPreference;
 }
 
+export interface DelayFactor {
+  factor: string;
+  effect: string;
+  impact_pct_points: number;
+}
+
 export interface DelayRisk {
   level: DelayRiskLevel;
   probabilityPct: number;
   label: string;
   disclaimer: string;
   modelVersion?: string;
+  riskTier?: 'Low' | 'Medium' | 'High';
+  vsAveragePp?: number;
+  baseRatePct?: number;
+  topFactors?: DelayFactor[];
 }
 
 export interface TimelineStop {

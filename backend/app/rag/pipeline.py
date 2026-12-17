@@ -196,6 +196,24 @@ class RAGPipeline:
                 "Question cannot be empty"
             )
 
+        # Generate the query embedding and build the index when needed
+
+        if not query_embedding or not model_name:
+
+            from .embeddings import get_embedder
+            from .indexer import ensure_index
+
+            embedder = get_embedder()
+
+            ensure_index(
+                store=self.retriever.store,
+                embedder=embedder
+            )
+
+            query_embedding = embedder.embed_query(question)
+
+            model_name = embedder.model_name
+
         # Retrieve relevant policy evidence
 
         retrieval = self.retriever.retrieve(
