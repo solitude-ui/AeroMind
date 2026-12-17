@@ -1,0 +1,202 @@
+"""Travelport TripServices Flights API client for AeroMind."""
+import os, time, requests
+from dotenv import load_dotenv
+
+load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'api', '.env'))
+load_dotenv()
+
+from .auth import TravelportAuth
+
+BASE_URL = os.getenv("TRAVELPORT_BASE_URL", "https://api.pp.travelport.net/11")
+
+
+def transform_to_flight_model(raw_offer, depart_date):
+    # Best-effort extraction; Travelport responses vary. Keep AeroMind shape.
+    offer = raw_offer or {}
+    flight = {
+        "id": offer.get("Identifier") or offer.get("id") or offer.get("OfferID"),
+        "airlineName": "Unknown",
+        "airlineCode": "XX",
+        "airlineColor": "#0F6B5D",
+        "flightNumber": "N/A",
+        "cabin": "Economy",
+        "departureTime": "",
+        "departureIata": "",
+        "departureCity": "Unknown",
+        "arrivalTime": "",
+        "arrivalIata": "",
+        "arrivalCity": "Unknown",
+        "duration": "Variable",
+        "stops": 0,
+        "stopLabel": "Nonstop",
+        "price": None,
+        "currency": "USD",
+        "date": depart_date,
+        "seatsAvailable": 5,
+        "delayRisk": {"level": "low", "probabilityPct": 10, "label": "Low Risk - 10%", "disclaimer": "Live and historical data signal", "modelVersion": "v1"},
+        "refundPolicy": {"label": "Standard Rules", "refundable": True, "details": "Standard cancellation options apply."},
+        "amenities": {"carryOn": "1 x 8kg", "checkedBag": "1 x 23kg", "wifi": True, "meals": "Snacks included", "power": True},
+        "timeline": [],
+    }
+    # price
+    price = offer.get("TotalPrice") or offer.get("Price") or offer.get("totalPrice")
+    if isinstance(price, dict):
+        flight["price"] = price.get("value") or price.get("amount")
+        flight["currency"] = price.get("currencyCode") or price.get("currency") or flight["currency"]
+    elif price is not None:
+        flight["price"] = price
+    return flight
+
+
+class TravelportClient:
+    def __init__(self, auth=None):
+        self.auth = auth or TravelportAuth()
+        self.base_url = self.auth.credentials.base_url if hasattr(self.auth, "credentials") else BASE_URL
+
+    def _headers(self):
+        return self.auth.get_auth_headers()
+
+    def search_flights(self, from_iata, to_iata, depart_date, passengers=1, return_date=None, cabin="Economy"):
+        payload = {
+            "@type": "CatalogProductOfferingsQueryRequest",
+            "CatalogProductOfferingsRequest": {
+                "@type": "CatalogProductOfferingsRequestAir",
+                "maxNumberOfUpsellsToReturn": 4,
+                "contentSourceList": ["NDC"],
+                "PassengerCriteria": [{
+                    "@type": "PassengerCriteria",
+                    "number": passengers,
+                    "passengerTypeCode": "ADT",
+                }],
+                "SearchCriteriaFlight": [{
+                    "@type": "SearchCriteriaFlight",
+                    "departureDate": depart_date,
+                    "From": {"value": from_iata.strip().upper()},
+                    "To": {"value": to_iata.strip().upper()},
+                }],
+                "SearchModifiersAir": {"@type": "SearchModifiersAir"},
+            }
+        }
+        try:
+            r = requests.post(f"{self.base_url}/air/catalog/search/catalogproductofferings", headers=self._headers(), json=payload, timeout=30)
+            r.raise_for_status()
+            data = r.json()
+            offerings = data.get("CatalogProductOfferingsResponse", {}).get("CatalogProductOfferings", [])
+            if not offerings:
+                offerings = data.get("offers", []) or data.get("data", {}).get("offers", [])
+            return [transform_to_flight_model(o, depart_date) for o in offerings if isinstance(o, dict)]
+        except Exception as e:
+            print("Travelport search error:", e)
+            return []
+
+    def verify_price(self, offer_id):
+        payload = {"CatalogProductOfferings": {"Identifier": offer_id}}
+        try:
+            r = requests.post(f"{self.base_url}/air/price/offers/buildfromcatalogproductofferings", headers=self._headers(), json=payload, timeout=30)
+            r.raise_for_status()
+            return r.json()
+        except Exception as e:
+            print("Travelport price error:", e)
+            return {"error": str(e)}
+
+    def book_reservation(self, offer_id, passenger_name, email):
+        try:
+            # 1 create workbench
+            r = requests.post(f"{self.base_url}/air/book/session/reservationworkbench", headers=self._headers(), json={}, timeout=30)
+            r.raise_for_status()
+            wb = r.json()
+            wb_id = wb.get("Identifier") or wb.get("id")
+            # 2 add offer
+            requests.post(f"{self.base_url}/air/book/airoffer/reservationworkbench/{wb_id}/offers/buildfromcatalogproductofferings", headers=self._headers(), json={"CatalogProductOfferings": {"Identifier": offer_id}}, timeout=30)
+            # 3 add traveler
+            requests.post(f"{self.base_url}/air/book/traveler/reservationworkbench/{wb_id}/travelers", headers=self._headers(), json={"Traveler": {"PersonName": {"FullName": passenger_name}, "Email": email}}, timeout=30)
+            # 4 commit
+            cr = requests.post(f"{self.base_url}/air/book/reservation/reservations/{wb_id}", headers=self._headers(), json={}, timeout=30)
+            cr.raise_for_status()
+            # 5 retrieve
+            rr = requests.get(f"{self.base_url}/air/book/reservation/reservations/{wb_id}", headers=self._headers(), timeout=30)
+            rr.raise_for_status()
+            return rr.json()
+        except Exception as e:
+            print("Travelport booking error:", e)
+            return {"error": str(e)}
+
+    def fetch_flight_status(self, flight_number):
+        return []
+
+
+# module-level convenience functions with mock fallback
+_client = None
+def _get_client():
+    global _client
+    if _client is None:
+        try:
+            _client = TravelportClient()
+        except Exception:
+            _client = None
+    return _client
+
+
+def search_flights_api(from_iata, to_iata, depart_date="2026-12-20", passengers=1):
+    c = _get_client()
+    if c is None:
+        # mock fallback
+        return [{
+            "id": "mock-offer-1",
+            "airlineName": "MockAir",
+            "airlineCode": "MA",
+            "airlineColor": "#0F6B5D",
+            "flightNumber": "MA100",
+            "cabin": "Economy",
+            "departureTime": "10:00",
+            "departureIata": from_iata,
+            "departureCity": from_iata,
+            "arrivalTime": "12:00",
+            "arrivalIata": to_iata,
+            "arrivalCity": to_iata,
+            "duration": "2h",
+            "stops": 0,
+            "stopLabel": "Nonstop",
+            "price": "199.00",
+            "currency": "USD",
+            "date": depart_date,
+            "seatsAvailable": 5,
+            "delayRisk": {"level": "low", "probabilityPct": 10, "label": "Low Risk - 10%", "disclaimer": "Live and historical data signal", "modelVersion": "v1"},
+            "refundPolicy": {"label": "Standard Rules", "refundable": True, "details": "Standard cancellation options apply."},
+            "amenities": {"carryOn": "1 x 8kg", "checkedBag": "1 x 23kg", "wifi": True, "meals": "Snacks included", "power": True},
+            "timeline": [],
+        }]
+    try:
+        return c.search_flights(from_iata, to_iata, depart_date, passengers)
+    except Exception:
+        return []
+
+
+def fetch_flight_status(flight_iata):
+    c = _get_client()
+    if c is None:
+        return []
+    try:
+        return c.fetch_flight_status(flight_iata)
+    except Exception:
+        return []
+
+
+def verify_price_api(offer_id):
+    c = _get_client()
+    if c is None:
+        return {"status": "mock", "offer_id": offer_id, "price": "199.00", "currency": "USD"}
+    try:
+        return c.verify_price(offer_id)
+    except Exception as e:
+        return {"error": str(e)}
+
+
+def book_flight_api(offer_id, passenger_name, email):
+    c = _get_client()
+    if c is None:
+        return {"status": "mock-booked", "offer_id": offer_id, "passenger": passenger_name}
+    try:
+        return c.book_reservation(offer_id, passenger_name, email)
+    except Exception as e:
+        return {"error": str(e)}

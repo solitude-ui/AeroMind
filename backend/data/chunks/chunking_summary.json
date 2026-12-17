@@ -1,0 +1,43 @@
+{
+  "total_documents": 147,
+  "cleaned_documents": 147,
+  "total_cleaned_sections": 808,
+  "chunks_before_deduplication": 1493,
+  "duplicates_removed": 0,
+  "final_chunks": 1493,
+  "chunk_size": 1024,
+  "chunk_overlap": 150,
+  "tokenizer": "cl100k_base",
+  "minimum_tokens": 26,
+  "maximum_tokens": 1023,
+  "average_tokens": 551.96,
+  "total_tokens": 824074,
+  "airline_distribution": {
+    "Star_Air": 78,
+    "Air_India_Express": 298,
+    "Akasa_Air": 203,
+    "Air_India": 188,
+    "IndiGo": 302,
+    "SpiceJet": 114,
+    "Fly91": 104,
+    "Alliance_Air": 206
+  },
+  "category_distribution": {
+    "cancellation_refund": 1040,
+    "checkin": 33,
+    "baggage": 185,
+    "travel_faqs": 235
+  },
+  "errors": 0,
+  "validation_checks": {
+    "all_documents_processed": true,
+    "all_documents_represented": true,
+    "unique_chunk_ids": true,
+    "non_empty_chunks": true,
+    "valid_token_limits": true,
+    "policy_review_pending": true,
+    "retrieval_disabled": true
+  },
+  "verification_status": "PENDING",
+  "retrieval_eligible": false
+}

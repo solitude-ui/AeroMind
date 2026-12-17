@@ -1,0 +1,70 @@
+import os
+from pathlib import Path
+import requests
+from dotenv import load_dotenv
+# ==========================================
+# ADD BACKEND PATH
+# ==========================================
+import sys
+
+
+# Get the project root directory.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+# Add backend to Python path.
+sys.path.insert(0, str(BACKEND_PATH))
+
+# Verify backend application exists.
+if not (BACKEND_PATH / "app" / "__init__.py").exists():
+    raise FileNotFoundError(
+        "Cannot find backend/app/__init__.py"
+    )
+
+
+# Load variables from a .env file if present (e.g., backend/.env or project root .env)
+env_path = Path(__file__).resolve().parent / ".env"
+if env_path.exists():
+    load_dotenv(env_path)
+else:
+    load_dotenv()
+
+api_key = os.getenv("AVIATIONSTACK_API_KEY")
+
+if not api_key:
+    print("AVIATIONSTACK_API_KEY is not set.")
+else:
+    masked_key = f"{api_key[:4]}...{api_key[-4:]}" if len(api_key) > 8 else "***"
+    print("API Key loaded:", masked_key)
+
+    url = "https://api.aviationstack.com/v1/flights"
+    params = {
+        "access_key": api_key,
+        "flight_iata": "BA178",
+        "limit": 1,
+    }
+
+    try:
+        response = requests.get(url, params=params, timeout=10)
+        response.raise_for_status()
+
+        data = response.json()
+        print("Status:", response.status_code)
+        if "error" in data:
+            print("API Error:", data["error"])
+        else:
+            flights = data.get("data", [])
+            print(f"Flights returned: {len(flights)}")
+            if flights:
+                print("Sample flight:", {
+                    "flight_date": flights[0].get("flight_date"),
+                    "status": flights[0].get("flight_status"),
+                    "airline": flights[0].get("airline", {}).get("name"),
+                })
+
+    except requests.exceptions.Timeout:
+        print("Request timed out after 10 seconds.")
+    except requests.exceptions.RequestException as exc:
+        print("Request failed:", exc)
+    except ValueError as exc:
+        print("Invalid JSON response:", exc)

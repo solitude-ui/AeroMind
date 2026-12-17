@@ -1,0 +1,30 @@
+﻿                  ? 'border-[#0F6B5D] bg-[#E6F2F0] text-[#0F6B5D]'
+                  : 'border-slate-200 bg-[#F8FAFC] text-slate-600 hover:border-slate-300'
+              }`}
+            >
+              <Scale className="h-3 w-3" />
+              <span>{isCompared ? 'Comparing' : '+ Compare'}</span>
+            </button>
+          )}
+          <div className="text-right">
+            <div className="text-lg font-bold text-slate-900">
+              ${flight.price}
+            </div>
+            <div className="text-[11px] text-slate-400">per passenger</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Row: Times & Timeline */}
+      <div className="mt-4 flex items-center justify-between gap-4 border-t border-slate-100 pt-3.5">
+        <div>
+          <div className="text-base font-bold text-slate-900">
+            {flight.departureTime}
+          </div>
+          <div className="text-xs font-semibold text-slate-500">
+            {flight.departureIata}
+          </div>
+        </div>
+
+        <div className="flex flex-1 flex-col items-center px-2">
+          <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500">

@@ -1,0 +1,7 @@
+dropped group,ROC_AUC,LogLoss,delta_AUC,delta_LogLoss
+(none - full model),0.848,0.2489,0.0,0.0
+departure_time,0.8044,0.3054,-0.0436,0.0565
+day_of_week,0.841,0.2593,-0.007,0.0104
+month,0.8448,0.2492,-0.0032,0.0003
+airline,0.8452,0.2498,-0.0028,0.0009
+route,0.7044,0.3577,-0.1436,0.1088

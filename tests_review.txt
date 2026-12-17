@@ -1,0 +1,701 @@
+﻿
+
+========== test_api.py ==========
+
+import os, requests\napi_key = os.getenv('AVIATIONSTACK_API_KEY')\nprint('API Key:', api_key)\nif api_key:\n    url = 'https://api.aviationstack.com/v1/flights'\n    params = {'access_key': api_key, 'flight_iata': 'BA178'}\n    try:\n        response = requests.get(url, params=params, timeout=10)\n        print('Status:', response.status_code)\n        print('Response:', response.text[:500])\n    except Exception as e:\n        print('Error:', e)
+
+
+========== test_chat.py ==========
+
+from fastapi.testclient import TestClient
+from unittest.mock import patch
+
+from app.main import app
+
+
+client = TestClient(app)
+
+
+def test_chat_endpoint():
+
+    # Mock the LangGraph response
+    with patch(
+        "app.routes.chat.agent_graph.invoke"
+    ) as mock_agent:
+
+        mock_agent.return_value = {
+            "messages": [
+                type(
+                    "Message",
+                    (),
+                    {"content": "What date would you like to travel?"}
+                )()
+            ]
+        }
+
+        response = client.post(
+            "/api/chat",
+            json={
+                "session_id": "test_user_001",
+                "message": "Find flights from Delhi to Mumbai"
+            }
+        )
+
+        assert response.status_code == 200
+        assert response.json()["session_id"] == "test_user_001"
+        assert "date" in response.json()["reply"].lower()
+
+
+========== test_check.py ==========
+
+import os, requests
+from dotenv import load_dotenv
+load_dotenv('backend/app/api/.env')
+api_key = os.getenv('AVIATIONSTACK_API_KEY')
+print('API Key:', api_key)
+url = 'http://api.aviationstack.com/v1/flights'
+params = {'access_key': api_key, 'limit': 1}
+r = requests.get(url, params=params, timeout=10)
+print('Status code:', r.status_code)
+print('Response text:', r.text[:300])
+
+
+========== test_gemini.py ==========
+
+#to run--python -m pytest tests/test_gemini.py -v -s
+import sys
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# 1. Add backend path to Python
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+# 2. Load Gemini API key from the correct .env
+ENV_PATH = BACKEND_PATH / "app" / "api" / ".env"
+load_dotenv(ENV_PATH)
+
+# 3. Import Gemini client
+from app.agent.gemini_client import call_gemini
+
+
+# 4. Test Gemini integration
+def test_gemini_response():
+
+    messages = [
+        {
+            "role": "user",
+            "content": "Hello AeroMind! What can you do?"
+        }
+    ]
+
+    response = call_gemini(messages)
+
+    print("\nGemini response:")
+    print(response)
+
+    assert response is not None
+    assert len(str(response)) > 0
+
+
+========== test_gemini_connection.py ==========
+
+
+# To run:
+# python -m pytest tests/test_gemini_connection.py -v -s
+
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+
+# Verify backend package exists
+if not (BACKEND_PATH / "app" / "__init__.py").exists():
+    raise FileNotFoundError(
+        "Cannot find backend/app/__init__.py"
+    )
+
+
+# Import Gemini model
+from app.agent.graph import llm
+
+
+# ==========================================
+# TEST GEMINI API CONNECTION
+# ==========================================
+
+def test_gemini_connection():
+
+    # Send a simple message directly to Gemini.
+    response = llm.invoke("Reply with only: Gemini connection successful")
+
+    # Print Gemini response.
+    print("\nGEMINI RESPONSE:")
+    print(response.content)
+
+    # Verify that Gemini returned a response.
+    assert response.content
+
+
+========== test_graph.py ==========
+
+
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+#verify path present
+if not (BACKEND_PATH / "app" / "__init__.py").exists():
+    raise FileNotFoundError(
+        "Cannot find backend/app/__init__.py â€“ make sure the package exists."
+    )
+#testing Langgraph
+from app.agent.graph import agent_graph
+
+initial_state = {
+    "messages": [
+        {
+            "role": "user",
+            "content": "Hello AeroMind, how can you help me?",
+            "tool_name": None,
+            "tool_args": None
+        }
+    ],
+
+    "current_intent": None,
+    "flight_details": {},
+    "tool_results": {},
+    "pending_tool": None,
+    "booking_status": None,
+    "error": None,
+    "tool_call": None
+}
+
+# Same thread ID = same conversation
+config = {
+    "configurable": {
+        "thread_id": "test_user_001"
+    }
+}
+
+# Execute the graph with conversation configuration
+result = agent_graph.invoke(
+    initial_state,
+    config=config
+)
+
+# Execute the LangGraph workflow
+result = agent_graph.invoke(
+    initial_state,
+    config=config
+)
+
+#Langchain libraries
+from langchain_core.messages import HumanMessage, AIMessage
+# Display only the text conversation
+print("\n========== AEROMIND CONVERSATION ==========\n")
+
+for message in result["messages"]:
+
+    if isinstance(message, HumanMessage):
+        print(f"USER: {message.content}\n")
+
+    elif isinstance(message, AIMessage):
+
+        # Display only normal text responses
+        if isinstance(message.content, str):
+            print(f"AEROMIND: {message.content}\n")
+
+        # Handle Gemini responses containing text blocks
+        elif isinstance(message.content, list):
+            for block in message.content:
+                if isinstance(block, dict) and block.get("type") == "text":
+                    print(f"AEROMIND: {block['text']}\n")
+
+print("===========================================\n")
+
+
+========== test_memory.py ==========
+
+
+# To run:
+# python -m pytest tests/test_memory.py -v -s
+
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+
+# verify path present
+if not (BACKEND_PATH / "app" / "__init__.py").exists():
+    raise FileNotFoundError(
+        "Cannot find backend/app/__init__.py â€“ make sure the package exists."
+    )
+
+
+# ==========================================
+# HOW THIS TEST WORKS
+# ==========================================
+
+# We are testing conversation memory in LangGraph.
+#
+# The same thread_id is used for both messages.
+# This allows LangGraph to identify that both messages
+# belong to the same conversation.
+#
+# Expected workflow:
+#
+# First Message:
+# "I want to find flights from Delhi to Mumbai."
+#                   |
+#                   v
+#             AeroMind Agent
+#                   |
+#                   v
+#          Stores conversation state
+#
+# Second Message:
+# "I want to travel on December 15."
+#                   |
+#                   v
+#             AeroMind Agent
+#                   |
+#                   v
+#       Retrieves previous conversation
+#                   |
+#                   v
+#       Understands the travel context
+#                   |
+#                   v
+#             Generates response
+#
+# Finally, we print the complete conversation history.
+
+
+# Import HumanMessage to represent user messages
+# in LangChain's message format.
+from langchain_core.messages import HumanMessage
+
+# Import our compiled LangGraph workflow.
+from app.agent.graph import agent_graph
+
+
+# ==========================================
+# 1. CONFIGURE CONVERSATION MEMORY
+# ==========================================
+
+# thread_id uniquely identifies a conversation.
+#
+# Same thread_id = Same conversation.
+# Different thread_id = Different conversation.
+#
+# LangGraph uses this ID to retrieve the previous
+# conversation checkpoint from MemorySaver.
+
+config = {
+    "configurable": {
+        "thread_id": "aeromind_test_user_001"
+    }
+}
+
+
+# ==========================================
+# 2. TEST CONVERSATION MEMORY
+# ==========================================
+
+# Pytest executes this function because its name
+# starts with "test_".
+#
+# Both graph invocations must be inside this function.
+# This ensures pytest collects and runs the test.
+
+def test_conversation_memory():
+
+    # ==========================================
+    # 3. FIRST USER MESSAGE
+    # ==========================================
+
+    # The user starts a new conversation.
+    #
+    # We provide the initial state containing:
+    # - messages: User conversation history.
+    # - current_intent: Currently identified intent.
+    # - flight_details: Collected flight information.
+    # - tool_results: Results returned by tools.
+    # - pending_tool: Tool waiting for execution.
+    # - booking_status: Current booking status.
+    # - error: Stores errors if any occur.
+    #
+    # This initializes our conversation state.
+
+    response1 = agent_graph.invoke(
+        {
+            "messages": [
+                HumanMessage(
+                    content="I want to find flights from Delhi to Mumbai."
+                )
+            ],
+            "current_intent": None,
+            "flight_details": {},
+            "tool_results": {},
+            "pending_tool": None,
+            "booking_status": None,
+            "error": None
+        },
+        config=config
+    )
+
+    # Print the latest response generated by our agent.
+    #
+    # [-1] selects the last message in the conversation.
+    # .content extracts its actual text.
+
+    print("\nFIRST RESPONSE:")
+    print(response1["messages"][-1].content)
+
+
+    # ==========================================
+    # 4. SECOND USER MESSAGE
+    # ==========================================
+
+    # The user provides additional travel information.
+    #
+    # Notice that we use the SAME thread_id.
+    #
+    # We only pass the new message here.
+    # We don't manually pass the previous conversation.
+    #
+    # LangGraph retrieves the previous checkpoint
+    # and combines it with the new message.
+    #
+    # This allows Gemini to understand that December 15
+    # refers to the earlier Delhi-to-Mumbai flight request.
+
+    response2 = agent_graph.invoke(
+        {
+            "messages": [
+                HumanMessage(
+                    content="I want to travel on December 15."
+                )
+            ]
+        },
+        config=config
+    )
+
+    # Print the latest response generated after
+    # processing the second user message.
+
+    print("\nSECOND RESPONSE:")
+    print(response2["messages"][-1].content)
+
+
+    # ==========================================
+    # 5. VERIFY CONVERSATION MEMORY
+    # ==========================================
+
+    # Check whether the conversation contains
+    # both user messages.
+    #
+    # This verifies that the second invocation
+    # retrieved the previous conversation history.
+
+    user_messages = [
+        message.content
+        for message in response2["messages"]
+        if isinstance(message, HumanMessage)
+    ]
+
+    assert (
+        "I want to find flights from Delhi to Mumbai."
+        in user_messages
+    ), "First user message was not retained in memory."
+
+    assert (
+        "I want to travel on December 15."
+        in user_messages
+    ), "Second user message was not found in conversation history."
+
+
+    # ==========================================
+    # 6. DISPLAY COMPLETE CONVERSATION HISTORY
+    # ==========================================
+
+    # Print all messages stored in the conversation state.
+    #
+    # This includes:
+    # - First user message.
+    # - Assistant responses.
+    # - Tool calls and tool results, if any.
+    # - Second user message.
+    #
+    # message.type identifies the message type.
+    # message.content contains its actual content.
+
+    print("\nCONVERSATION HISTORY:")
+
+    for message in response2["messages"]:
+
+        print(message.type, ":", message.content)
+
+    # If all assertions pass, the test succeeds.
+    print("\nConversation memory test passed!")
+
+
+========== test_multistep.py ==========
+
+#to run--python -m pytest tests/test_multistep.py -v -s
+import sys
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+#add path 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+#verify path present
+if not (BACKEND_PATH / "app" / "__init__.py").exists():
+    raise FileNotFoundError(
+        "Cannot find backend/app/__init__.py â€“ make sure the package exists."
+    )
+
+
+#import Libraries
+from langchain_core.messages import HumanMessage
+
+from app.agent.graph import agent_graph
+
+
+config = {
+    "configurable": {
+        "thread_id": "multistep_test_001"
+    }
+}
+
+result = agent_graph.invoke(
+    {
+        "messages": [
+            HumanMessage(
+                content=(
+                    "Find flights from Delhi to Mumbai "
+                    "on 2026-12-15 and also tell me "
+                    "the baggage allowance."
+                )
+            )
+        ],
+        "current_intent": None,
+        "flight_details": {},
+        "tool_results": {},
+        "pending_tool": None,
+        "booking_status": None,
+        "error": None
+    },
+    config=config
+)
+
+
+print("\nFINAL ANSWER:")
+
+print(result["messages"][-1].content)
+
+
+print("\nEXECUTION HISTORY:")
+
+for message in result["messages"]:
+    print("\nTYPE:", message.type)
+    print("CONTENT:", message.content)
+
+    if hasattr(message, "tool_calls"):
+        if message.tool_calls:
+            print("TOOL CALLS:", message.tool_calls)
+
+
+========== test_rag_tool.py ==========
+
+
+import sys
+from pathlib import Path
+
+import httpx
+import pytest
+
+# Find the project root
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+# Add backend to Python path
+sys.path.insert(0, str(BACKEND_PATH))
+
+# Verify backend application exists
+if not (BACKEND_PATH / "app" / "__init__.py").exists():
+    raise FileNotFoundError("Backend app folder not found")
+
+from app.agent.rag_tools import retrieve_travel_information
+
+
+def test_rag_tool_success(monkeypatch):
+
+    # Configure a temporary API URL
+    monkeypatch.setattr(
+        "app.agent.rag_tools.RAG_API_URL",
+        "http://localhost:8001/test"
+    )
+
+    # Mock the RAG API response
+    def mock_post(*args, **kwargs):
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {
+                        "text": "Baggage allowance is 15 kg.",
+                        "source": "airline_policy.pdf"
+                    }
+                ]
+            }
+        )
+
+    monkeypatch.setattr(
+        "app.agent.rag_tools.httpx.post",
+        mock_post
+    )
+
+    # Call the tool
+    result = retrieve_travel_information.invoke(
+        {"query": "What is the baggage allowance?"}
+    )
+
+    # Verify successful retrieval
+    assert result["status"] == "success"
+    assert len(result["results"]["results"]) == 1
+
+
+========== test_state.py ==========
+
+#import /backend path
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+
+
+
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_PATH = PROJECT_ROOT / "backend"
+
+sys.path.insert(0, str(BACKEND_PATH))
+
+
+from app.agent.state import ConversationState
+from langchain_core.messages import HumanMessage, AIMessage
+
+
+# Initialize conversation state
+state: ConversationState = {
+    "messages": [],
+    "current_intent": None,
+    "flight_details": {},
+    "tool_results": {},
+    "pending_tool": None,
+    "booking_status": None,
+    "error": None,
+    "tool_call": None
+}
+
+
+# Add user message
+state["messages"].append(
+    HumanMessage(content="Find flights from Delhi to Mumbai")
+)
+
+
+# Add assistant message
+state["messages"].append(
+    AIMessage(content="Sure! What date would you like to travel?")
+)
+
+
+print("\nConversation State:")
+print(state)
+
+
+# Check tool contracts
+from app.agent.tool_contracts import (
+    search_flights,
+    predict_delay,
+    book_flight
+)
+
+
+print("\nTool Contracts:")
+print(search_flights.__annotations__)
+print(predict_delay.__annotations__)
+print(book_flight.__annotations__)
+
+
+
+========== test_validation.py ==========
+
+#To check validation.py works
+# Check whether required flight details are available
+
+REQUIRED_FLIGHT_FIELDS = [
+    "origin",
+    "destination",
+    "departure_date"
+]
+
+
+def get_missing_flight_details(flight_details: dict) -> list:
+    """Return the flight details that are missing."""
+
+    missing = []
+
+    for field in REQUIRED_FLIGHT_FIELDS:
+
+        # Check whether the field is empty
+        if not flight_details.get(field):
+            missing.append(field)
+
+    return missing
+
+
+def get_clarification_question(missing: list) -> str:
+    """Ask the user for the next missing detail."""
+
+    questions = {
+        "origin": "Which city would you like to depart from?",
+        "destination": "Where would you like to travel?",
+        "departure_date": "What date would you like to travel?"
+    }
+
+    if not missing:
+        return ""
+
+    # Ask only one question at a time
+    return questions[missing[0]]

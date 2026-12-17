@@ -1,0 +1,41 @@
+# AeroMind backend dependencies (Python 3.11+)
+# Install from the project root: pip install -r requirements.txt
+
+# Web API
+fastapi==0.162.0
+uvicorn==0.54.0
+pydantic==2.14.2
+python-dotenv==1.2.4
+python-multipart==0.0.33
+httpx==0.29.0
+requests==2.34.2
+
+# Agent (LangGraph + Gemini + Groq HTTP fallback)
+langchain-core==1.8.5
+langchain-google-genai==4.5.4
+langgraph==1.2.25
+google-genai==3.6.1
+
+# RAG pipeline, embeddings and vector store
+chromadb==1.5.9
+scikit-learn==1.10.0
+scipy==1.18.1
+numpy==2.5.4
+pandas==3.1.0
+tiktoken
+langchain-text-splitters
+
+# Document extraction / cleaning (RAG ingestion scripts)
+pypdf
+pdfplumber
+beautifulsoup4
+
+# Delay prediction (ML model serving and training scripts)
+joblib==1.6.0
+xgboost==3.4.1
+
+# Ticket PDF
+fpdf2==2.8.7
+
+# Tests
+pytest==9.2.0
