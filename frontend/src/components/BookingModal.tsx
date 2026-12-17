@@ -304,15 +304,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-2 backdrop-blur-[1px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="booking-modal-title"
     >
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl">
+      <div className="thin-scrollbar max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl sm:max-h-[90vh]">
 
         {/* Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-5 py-4">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2">
             <h2
               id="booking-modal-title"
@@ -343,7 +343,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
         {/* Booking Confirmation */}
         {confirmedTicket ? (
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 p-4 sm:p-5">
             <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-3.5 text-emerald-800">
               <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
 
@@ -433,7 +433,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </button>
           </div>
         ) : step === 'otp' && otpSession ? (
-          <form onSubmit={handleVerifyOtp} className="space-y-4 p-5">
+          <form onSubmit={handleVerifyOtp} className="space-y-4 p-4 sm:p-5">
             <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-3 text-xs">
               <div className="font-semibold text-slate-900">
                 Enter the 6-digit code sent to
@@ -509,7 +509,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               Enter the code to verify your email. Your booking is confirmed only after verification.
             </p>
 
-            <div className="flex gap-2 pt-1">
+            <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row">
               <button
                 type="button"
                 onClick={() => {
@@ -531,11 +531,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </div>
           </form>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-5">
 
             {/* Flight Summary */}
             <div className="space-y-2 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-3 text-xs">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-semibold text-slate-900">
                     {flight.departureIata} → {flight.arrivalIata} ·{' '}
@@ -714,7 +714,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </p>
 
             {/* Actions */}
-            <div className="flex gap-2 pt-1">
+            <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row">
               <button
                 type="button"
                 onClick={handleClose}

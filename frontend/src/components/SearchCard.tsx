@@ -697,7 +697,7 @@ export const SearchCard: React.FC<SearchCardProps> = ({
             </button>
 
             {showPassengerPicker && (
-              <div className="absolute right-0 top-full z-50 mt-2 w-[320px] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
+              <div className="absolute left-0 top-full z-50 mt-2 w-[320px] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl sm:left-auto sm:right-0">
                 <div className="mb-2 flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-semibold text-slate-900">
@@ -793,7 +793,7 @@ export const SearchCard: React.FC<SearchCardProps> = ({
           <button
             type="submit"
             disabled={isLoading}
-            className="flex h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F6B5D] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0C574B] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F6B5D] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0C574B] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Search className="h-4 w-4" />
             <span>{isLoading ? 'Searching' : 'Search'}</span>

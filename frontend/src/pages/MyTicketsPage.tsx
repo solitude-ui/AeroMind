@@ -56,7 +56,7 @@ export const MyTicketsPage: React.FC<MyTicketsPageProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex items-center gap-2">
           <Ticket className="h-4 w-4 text-[#0F6B5D]" />
           <h1 className="text-base font-semibold text-slate-900">My Tickets</h1>
@@ -186,7 +186,7 @@ export const MyTicketsPage: React.FC<MyTicketsPageProps> = ({
                           ? 'Passenger names'
                           : 'Passenger name'}
                       </div>
-                      <div className="truncate text-sm font-medium text-slate-900">
+                      <div className="break-words text-sm font-medium text-slate-900">
                         {passengerNames}
                       </div>
                     </div>
@@ -195,7 +195,7 @@ export const MyTicketsPage: React.FC<MyTicketsPageProps> = ({
                         Date for {t.passengersCount}{' '}
                         {t.passengersCount === 1 ? 'ticket' : 'tickets'}
                       </div>
-                      <div className="truncate text-sm font-medium text-slate-900">
+                      <div className="break-words text-sm font-medium text-slate-900">
                         {formatTicketDate(flight.date)} · {flight.airlineName}{' '}
                         {flight.flightNumber}
                       </div>

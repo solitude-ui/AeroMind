@@ -621,6 +621,34 @@ export async function retrieveTravelDocs(
   );
 }
 
+/** Build the selected-flight context sent with each chat request. */
+function buildFlightContext(selectedFlight: Flight | null | undefined) {
+  if (!selectedFlight) return undefined;
+  const risk = selectedFlight.delayRisk;
+  return {
+    flight_id: selectedFlight.id,
+    airline: selectedFlight.airlineName,
+    flight_number: selectedFlight.flightNumber,
+    route: `${selectedFlight.departureIata}-${selectedFlight.arrivalIata}`,
+    origin_city: selectedFlight.departureCity,
+    destination_city: selectedFlight.arrivalCity,
+    departure_date: selectedFlight.date,
+    departure_time: selectedFlight.departureTime,
+    arrival_time: selectedFlight.arrivalTime,
+    cabin: selectedFlight.cabin,
+    price: `${selectedFlight.currency} ${selectedFlight.price}`,
+    stops: selectedFlight.stops === 0 ? 'Non-stop' : `${selectedFlight.stops} stop(s)`,
+    delay_risk: risk
+      ? `${risk.label} (${risk.probabilityPct}%${risk.riskTier ? `, tier ${risk.riskTier}` : ''})`
+      : undefined,
+    refund_policy: selectedFlight.refundPolicy
+      ? `${selectedFlight.refundPolicy.label}: ${selectedFlight.refundPolicy.details}`
+      : undefined,
+    carry_on: selectedFlight.amenities?.carryOn,
+    checked_bag: selectedFlight.amenities?.checkedBag,
+  };
+}
+
 /** POST /api/chat/stream — stream reply tokens as they arrive (SSE) */
 export async function streamChatMessage(
   message: string,
@@ -643,14 +671,7 @@ export async function streamChatMessage(
       body: JSON.stringify({
         message,
         session_id: sessionId,
-        context: selectedFlight
-          ? {
-              flight_id: selectedFlight.id,
-              flight_number: selectedFlight.flightNumber,
-              route: `${selectedFlight.departureIata}-${selectedFlight.arrivalIata}`,
-              cabin: selectedFlight.cabin,
-            }
-          : undefined,
+        context: buildFlightContext(selectedFlight),
       }),
     });
     if (!response.ok || !response.body) {
@@ -723,14 +744,7 @@ export async function sendChatMessage(
           body: JSON.stringify({
             message,
             session_id: sessionId,
-            context: selectedFlight
-              ? {
-                  flight_id: selectedFlight.id,
-                  flight_number: selectedFlight.flightNumber,
-                  route: `${selectedFlight.departureIata}-${selectedFlight.arrivalIata}`,
-                  cabin: selectedFlight.cabin,
-                }
-              : undefined,
+            context: buildFlightContext(selectedFlight),
           }),
         },
         CHAT_TIMEOUT_MS

@@ -120,7 +120,7 @@ export const FlightStatusPage: React.FC<FlightStatusPageProps> = ({ onError }) =
                 </div>
               </div>
 
-              <div className="flex items-center gap-5 text-xs">
+              <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:w-auto sm:gap-5">
                 <div>
                   <div className="text-slate-400">Departure</div>
                   <div className="font-semibold text-slate-900">

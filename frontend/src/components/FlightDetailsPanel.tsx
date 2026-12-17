@@ -156,7 +156,7 @@ export const FlightDetailsPanel: React.FC<FlightDetailsPanelProps> = ({
                   />
 
                   <div className="flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                       <span className="text-xs font-bold text-slate-900">
                         {stop.time} · {stop.iata} ({stop.city})
                       </span>

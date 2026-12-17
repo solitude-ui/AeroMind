@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Plane, Sparkles } from 'lucide-react';
 import {
   BookingRequest,
   ChatMessage,
@@ -71,6 +72,15 @@ export function App() {
   const [activeNav, setActiveNav] = useState<NavSection>('bookings');
   const [rightTab, setRightTab] = useState<RightPanelTab>('details');
   const [aiFocusTrigger, setAiFocusTrigger] = useState(0);
+  const rightPanelRef = useRef<HTMLElement>(null);
+
+  const scrollToPanel = () => {
+    if (typeof window === 'undefined') return;
+    if (!window.matchMedia('(max-width: 1023px)').matches) return;
+    window.setTimeout(() => {
+      rightPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
 
   // Search, flights & comparison state
   const getTodayIso = (): string => {
@@ -174,8 +184,9 @@ export function App() {
   }, []);
 
   
-const handleSelectNav = (nav: NavSection) => {
+  const handleSelectNav = (nav: NavSection) => {
   setActiveNav(nav);
+  if (nav === 'assistant') scrollToPanel();
 
   if (nav === 'assistant') {
     setRightTab('assistant');
@@ -189,6 +200,7 @@ const handleSelectNav = (nav: NavSection) => {
 
   const handleOpenAiAssistant = () => {
     setRightTab('assistant');
+    scrollToPanel();
     setAiFocusTrigger((c) => c + 1);
   };
 
@@ -207,6 +219,7 @@ const handleSelectNav = (nav: NavSection) => {
   };
 
   const handleSelectFlight = (flight: Flight) => {
+    scrollToPanel();
     setSelectedFlight(flight);
     setRightTab('details');
   };
@@ -338,7 +351,28 @@ const handleSelectNav = (nav: NavSection) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 lg:flex lg:h-screen lg:overflow-hidden">
+    <div className="min-h-screen overflow-x-hidden bg-[#F8FAFC] text-slate-900 lg:flex lg:h-screen lg:overflow-hidden">
+      {/* Mobile top header */}
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 py-2.5 backdrop-blur lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F6B5D] text-white shadow-sm">
+            <Plane className="h-4 w-4 -rotate-12" />
+          </div>
+          <div className="leading-tight">
+            <span className="block text-sm font-bold tracking-tight text-slate-900">AeroMind</span>
+            <span className="block text-[10px] font-medium text-slate-400">Travel Copilot</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleOpenAiAssistant}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F2F0] px-3 py-1.5 text-[11px] font-semibold text-[#0F6B5D]"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Ask AI
+        </button>
+      </header>
+
       {/* 1. Left Sidebar */}
       <Sidebar
         activeNav={activeNav}
@@ -348,7 +382,7 @@ const handleSelectNav = (nav: NavSection) => {
       />
 
       {/* 2. Center Workspace */}
-      <main className="thin-scrollbar flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6">
+      <main className="thin-scrollbar min-w-0 flex-1 overflow-y-auto p-3 pb-24 sm:p-5 lg:p-6">
         <div className="mx-auto max-w-3xl space-y-4">
           <ErrorBoundary fallbackTitle="Unable to render this workspace view">
             <Suspense fallback={<PanelFallback />}>
@@ -387,7 +421,7 @@ const handleSelectNav = (nav: NavSection) => {
       </main>
 
       {/* 3. Right Panel (Flight Details & AeroMind AI Chat) */}
-      <aside className="flex h-[620px] w-full flex-col border-t border-slate-200/80 bg-white lg:h-full lg:w-[370px] lg:shrink-0 lg:border-l lg:border-t-0 xl:w-[400px]">
+      <aside ref={rightPanelRef} className="flex w-full scroll-mt-14 flex-col border-t border-slate-200/80 bg-white lg:h-full lg:w-[370px] lg:shrink-0 lg:scroll-mt-0 lg:border-l lg:border-t-0 xl:w-[400px]">
         <div className="border-b border-slate-200/80 p-3">
           <div className="grid grid-cols-2 rounded-xl bg-[#F8FAFC] p-1">
             <button
@@ -415,7 +449,7 @@ const handleSelectNav = (nav: NavSection) => {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1">
+        <div className={`min-h-0 flex-1 ${rightTab === 'assistant' ? 'h-[70vh] lg:h-auto' : ''}`}>
           <ErrorBoundary fallbackTitle="Right panel error">
             <Suspense fallback={<PanelFallback />}>
               {rightTab === 'details' ? (
