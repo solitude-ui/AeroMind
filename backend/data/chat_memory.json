@@ -81,5 +81,25 @@
     "created_at": "2026-12-16T14:49:10.646156+00:00",
     "provider": "groq",
     "updated_at": "2026-12-16T14:49:55.423560+00:00"
+  },
+  "sess_fupesidu": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "can you tell me about this flight its delay cause and baggage policy and cancellation policy in general",
+        "at": "2026-12-17T05:54:17.906991+00:00"
+      },
+      {
+        "role": "assistant",
+        "content": "I’m happy to help, but I need a bit more information to locate the exact flight you’re asking about.\n\nCould you please tell me:\n\n1. The airline (or flight number) you’re interested in  \n2. The origin and destination airports (or cities)  \n3. The departure date (and time, if you have it)\n\nOnce I have those details, I can look up the flight, its typical delay causes, and the airline’s baggage and cancellation policies.",
+        "at": "2026-12-17T05:54:17.906991+00:00",
+        "provider": "groq",
+        "tools_used": [],
+        "sources": []
+      }
+    ],
+    "created_at": "2026-12-17T05:54:17.906991+00:00",
+    "provider": "groq",
+    "updated_at": "2026-12-17T05:54:17.906991+00:00"
   }
 }

@@ -1,7 +1,6 @@
-"""Groq chat client (OpenAI-compatible API) used as fallback when Gemini fails or is slow.
+# """Groq chat client (OpenAI-compatible API) used as fallback when Gemini fails or is slow.
+# Supports streaming tokens and tool calling with the same tools as the Gemini agent.
 
-Supports streaming tokens and tool calling with the same tools as the Gemini agent.
-"""
 
 import json
 import os

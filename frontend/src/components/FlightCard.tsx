@@ -48,7 +48,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
           onSelect(flight);
         }
       }}
-      className={`cursor-pointer rounded-2xl border bg-white p-4 transition-all ${
+      className={`cursor-pointer rounded-2xl border bg-white p-3.5 transition-all sm:p-4 ${
         isSelected
           ? 'border-2 border-[#0F6B5D] shadow-md ring-2 ring-[#0F6B5D]/10'
           : 'border-slate-200/80 shadow-sm hover:border-slate-300 hover:shadow'
@@ -103,7 +103,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
         </div>
 
         {/* Price + Compare Toggle */}
-        <div className="flex items-center gap-3">
+        <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
           {onToggleCompare && (
             <button
               type="button"
@@ -131,7 +131,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
       </div>
 
       {/* Bottom Row: Times & Timeline */}
-      <div className="mt-4 flex items-center justify-between gap-4 border-t border-slate-100 pt-3.5">
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5 sm:gap-4">
         <div>
           <div className="text-base font-bold text-slate-900">
             {flight.departureTime}

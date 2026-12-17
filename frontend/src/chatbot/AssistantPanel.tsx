@@ -102,7 +102,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     <div className="flex h-full flex-col">
       {/* Session Header */}
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-        <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
           <Sparkles className="h-3.5 w-3.5 text-[#0F6B5D]" />
           <span>
             Context:{' '}
@@ -228,7 +228,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about baggage, delays, or refunds..."
-            className="flex-1 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-slate-900 outline-none transition focus:border-[#0F6B5D] focus:bg-white"
+            className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-slate-900 outline-none transition focus:border-[#0F6B5D] focus:bg-white"
           />
           <button
             type="submit"

@@ -9,6 +9,9 @@ from .flight_services.travelport.client import fetch_flight_status, search_fligh
 from .routes.chat import router as chat_router
 from .routes.booking import router as booking_router
 
+# Prediction router
+from .prediction.api import router as prediction_router
+
 
 # Create the main FastAPI application
 app = FastAPI(
@@ -38,6 +41,12 @@ app.include_router(
     tags=['Booking']
 )
 
+# Prediction endpoints (router already has the /api/prediction prefix)
+app.include_router(
+    prediction_router,
+    tags=['Prediction']
+)
+
 
 # Configure CORS for frontend communication
 app.add_middleware(
@@ -50,11 +59,9 @@ app.add_middleware(
 
 @app.get('/api/flights/status')
 async def get_flight_status(q: str = ''):
-    # Always return a list to prevent .map() errors
     data = await run_in_threadpool(fetch_flight_status, q)
     if isinstance(data, dict) and 'error' in data:
         return []
-
     return data if isinstance(data, list) else []
 
 @app.get('/api/flights/search')
@@ -66,7 +73,6 @@ async def search_flights(
     cabin: str = Query('Economy'),
     return_date: Optional[str] = Query(None)
 ):
-    # Ensure we return an array, even if empty or error
     try:
         data = await run_in_threadpool(
             search_flights_api,
@@ -77,15 +83,11 @@ async def search_flights(
             cabin=cabin,
             return_date=return_date,
         )
-        if isinstance(data, dict) and 'error' in data:
-            return []
-
-        return data if isinstance(data, list) else []
-
     except Exception:
+        data = []
+    if isinstance(data, dict) and 'error' in data:
         return []
+    return data if isinstance(data, list) else []
 
-# Member 1: Register airline policy RAG endpoints
 from .rag.router import router as rag_router
-
 app.include_router(rag_router, prefix="/api")

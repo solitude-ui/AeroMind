@@ -14,6 +14,9 @@ import joblib
 import numpy as np
 import pandas as pd
 
+# Half width of the Medium band, as a multiple of the spread (std dev) of predictions.
+TIER_BAND_SIGMA = 0.75
+
 DISCLAIMER = (
     "This is a statistical estimate based on historical patterns (airline, route, departure "
     "time, day and month). It does not use live weather, airport congestion or aircraft "
@@ -57,10 +60,24 @@ class DelayPredictor:
         self.route_counts = m["route_counts"]
         self.reference = pd.DataFrame(m["reference_rows"])[self.features]
         self._airline_lookup = {a.casefold(): a for a in self.airlines}
+        self.typical_average, self.typical_spread = self._typical_stats()
 
         covered = [c for cols in FACTOR_GROUPS.values() for c in cols]
         assert sorted(covered) == sorted(self.features), "every feature must belong to one factor group"
         self.predict("IndiGo", "DEL", "BOM", "2026-01-05T10:00:00")  # warm-up
+
+    def _typical_stats(self):
+        """Mean and spread of predicted risk over a fixed grid of common routes, hours and airlines."""
+        rows = []
+        for airline in self.airlines:
+            for org, dst in (("DEL", "BOM"), ("BOM", "BLR"), ("DEL", "BLR"), ("MAA", "HYD"), ("CCU", "DEL")):
+                for hour in (8, 13, 19):
+                    ts = pd.Timestamp(f"2027-01-08T{hour:02d}:25:00")
+                    rows.append(self._row(airline, org, dst, ts))
+        frame = pd.DataFrame(rows)[self.features]
+        frame["Airline"] = pd.Categorical(frame["Airline"], categories=self.airlines)
+        probs = self.model.predict_proba(frame)[:, 1]
+        return float(probs.mean()), float(probs.std())
 
     # ----------------------------------------------------------------
     def _norm_airline(self, airline):
@@ -87,12 +104,26 @@ class DelayPredictor:
             "TE_Route": self._te("Route", f"{origin}_{dest}"),
         }
 
-    def _tier(self, p):
-        return "Low" if p < self.low_cut else ("Medium" if p < self.high_cut else "High")
+    def tier_for(self, probability, average=None, spread=None):
+        """Normalise a probability into Low/Medium/High around the average risk.
+
+        The Medium band is average +/- TIER_BAND_SIGMA * spread (std dev).
+        """
+        avg = self.typical_average if average is None else float(average)
+        sd = self.typical_spread if spread is None else float(spread)
+        band = TIER_BAND_SIGMA * sd
+        if probability < avg - band:
+            return "Low"
+        if probability <= avg + band:
+            return "Medium"
+        return "High"
+
+    def _tier(self, p, average=None, spread=None):
+        return self.tier_for(p, average, spread)
 
     # ----------------------------------------------------------------
     def predict(self, airline, origin, destination, departure_datetime=None, flight_id=None,
-                flight_date=None, departure_hour=None):
+                flight_date=None, departure_hour=None, average=None, spread=None):
         t0 = time.perf_counter()
         if departure_datetime is not None:
             ts = pd.Timestamp(departure_datetime)               # local time; timezone ignored
@@ -132,7 +163,7 @@ class DelayPredictor:
             "base_rate_percent": round(self.base_rate * 100, 1),
             "vs_average_pp": round((p - self.base_rate) * 100, 1),
             "predicted_delayed": bool(p >= self.threshold),
-            "risk_tier": self._tier(p),
+            "risk_tier": self._tier(p, average, spread),
             "top_factors": self._describe(deltas, airline_n, org, dst, ts),
             "fallbacks": self._fallbacks(airline_n, org, dst),
             "estimator": self.meta["model"],

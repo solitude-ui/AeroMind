@@ -161,7 +161,7 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
       )}
 
       {/* Results Header */}
-      <div className="flex items-center justify-between px-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
         <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
           <PlaneTakeoff className="h-4 w-4 text-[#0F6B5D]" />
 

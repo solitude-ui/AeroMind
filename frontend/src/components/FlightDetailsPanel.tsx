@@ -156,7 +156,7 @@ export const FlightDetailsPanel: React.FC<FlightDetailsPanelProps> = ({
                   />
 
                   <div className="flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                       <span className="text-xs font-bold text-slate-900">
                         {stop.time} · {stop.iata} ({stop.city})
                       </span>
@@ -178,6 +178,55 @@ export const FlightDetailsPanel: React.FC<FlightDetailsPanelProps> = ({
               );
             })}
           </div>
+        </div>
+
+        {/* ML Delay Risk (XGBoost estimate) */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              Delay Risk (ML estimate)
+            </h3>
+            <span
+              className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                flight.delayRisk.level === 'low'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : flight.delayRisk.level === 'moderate'
+                    ? 'border-amber-200 bg-amber-50 text-amber-700'
+                    : 'border-rose-200 bg-rose-50 text-rose-700'
+              }`}
+            >
+              {flight.delayRisk.label}
+            </span>
+          </div>
+          {typeof flight.delayRisk.vsAveragePp === 'number' && (
+            <p className="text-[11px] text-slate-500">
+              {flight.delayRisk.vsAveragePp > 0 ? '+' : ''}
+              {flight.delayRisk.vsAveragePp} points vs model average
+              {typeof flight.delayRisk.baseRatePct === 'number'
+                ? ` (${flight.delayRisk.baseRatePct}%)`
+                : ''}
+            </p>
+          )}
+          {flight.delayRisk.topFactors && flight.delayRisk.topFactors.length > 0 && (
+            <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
+              {flight.delayRisk.topFactors.map((factor) => (
+                <li key={factor.factor} className="flex items-start gap-1.5">
+                  <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[#0F6B5D]" />
+                  <span>
+                    {factor.factor}: {factor.effect} ({factor.impact_pct_points} pp)
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+            {flight.delayRisk.disclaimer}
+          </p>
+          {flight.delayRisk.modelVersion && (
+            <p className="mt-1 text-[10px] text-slate-400">
+              Model version {flight.delayRisk.modelVersion}
+            </p>
+          )}
         </div>
 
         {/* Refund / Policy Badge */}

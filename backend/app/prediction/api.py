@@ -25,7 +25,7 @@ from typing import List, Optional
 from fastapi import APIRouter, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from delay_predictor import DelayPredictor
+from .delay_predictor import DelayPredictor
 
 log = logging.getLogger("aeromind.prediction")
 DEFAULT_DIR = Path(__file__).parent / "artifacts"
@@ -98,6 +98,7 @@ class DelayResponse(BaseModel):
 
 class BatchResponse(BaseModel):
     predictions: List[DelayResponse]
+    average_delay_percent: Optional[float] = None
 
 
 # ----------------------------- endpoints -----------------------------
@@ -120,7 +121,21 @@ def predict_delay(req: DelayRequest):
 @router.post("/delay/batch", response_model=BatchResponse)
 def predict_delay_batch(req: BatchRequest):
     predictor = _predictor_or_503()
-    return {"predictions": [_run(r, predictor) for r in req.flights]}
+    predictions = [_run(r, predictor) for r in req.flights]
+    probs = [p["delay_probability"] for p in predictions]
+    average = sum(probs) / len(probs)
+    spread = (sum((x - average) ** 2 for x in probs) / len(probs)) ** 0.5
+    use_batch = len(probs) > 1 and spread > 0
+    for p in predictions:
+        p["risk_tier"] = predictor.tier_for(
+            p["delay_probability"],
+            average if use_batch else None,
+            spread if use_batch else None,
+        )
+    return {
+        "predictions": predictions,
+        "average_delay_percent": round(average * 100, 1),
+    }
 
 
 @router.get("/model-info")

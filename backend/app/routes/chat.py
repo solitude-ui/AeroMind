@@ -92,6 +92,56 @@ def _collect_metadata(messages: list[Any]) -> tuple[list[str], list[dict[str, An
     return tools_used, sources
 
 
+_CONTEXT_LABELS = (
+    ("airline", "Airline"),
+    ("flight_number", "Flight number"),
+    ("flight_id", "Flight ID"),
+    ("route", "Route"),
+    ("origin_city", "Origin city"),
+    ("destination_city", "Destination city"),
+    ("departure_date", "Departure date"),
+    ("departure_time", "Departure time"),
+    ("arrival_time", "Arrival time"),
+    ("cabin", "Cabin"),
+    ("price", "Price"),
+    ("currency", "Currency"),
+    ("stops", "Stops"),
+    ("delay_risk", "Historical delay risk estimate"),
+    ("refund_policy", "Fare refund rule"),
+    ("carry_on", "Carry-on baggage"),
+    ("checked_bag", "Checked baggage"),
+)
+
+
+def _context_block(context: dict[str, Any] | None) -> str:
+    """Build a text block from the flight selected in the frontend UI."""
+    if not context:
+        return ""
+    lines = []
+    for key, label in _CONTEXT_LABELS:
+        value = context.get(key)
+        if value in (None, ""):
+            continue
+        lines.append(f"- {label}: {value}")
+    if not lines:
+        return ""
+    return (
+        "SELECTED FLIGHT CONTEXT (from the app UI; this is the flight the user is viewing):\n"
+        + "\n".join(lines)
+        + "\nUse these details when the user says 'this flight' or asks about the selected flight. "
+        "For delay risk questions, call predict_delay with the airline, origin IATA code, "
+        "destination IATA code and departure date-time. For baggage, refund and cancellation "
+        "policy questions, call retrieve_travel_information."
+    )
+
+
+def _with_context(message: str, context: dict[str, Any] | None) -> str:
+    block = _context_block(context)
+    if not block:
+        return message
+    return f"{block}\n\nUser message: {message}"
+
+
 def _graph_config(session_id: str) -> dict[str, Any]:
     return {"configurable": {"thread_id": session_id}}
 
@@ -116,13 +166,17 @@ def _build_payload(request: ChatRequest) -> dict[str, Any]:
                 messages.append(HumanMessage(content=item["content"]))
             else:
                 messages.append(AIMessage(content=item["content"]))
-    messages.append(HumanMessage(content=request.message))
+    messages.append(
+        HumanMessage(content=_with_context(request.message, request.context))
+    )
     return {"messages": messages}
 
 
 def _groq_history(request: ChatRequest) -> list[dict[str, str]]:
     history = load_history(request.session_id)
-    history.append({"role": "user", "content": request.message})
+    history.append(
+        {"role": "user", "content": _with_context(request.message, request.context)}
+    )
     return history
 
 

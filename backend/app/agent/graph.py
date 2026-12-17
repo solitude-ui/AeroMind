@@ -177,8 +177,12 @@ MULTI-TOOL REASONING RULES:
 3. Use retrieve_travel_information for airline
    and airport policy questions.
 
-4. Use predict_delay when the user requests
-   flight delay information.
+4. Use predict_delay when the user asks about flight delay risk
+   or on-time chances. Pass airline, origin and destination IATA
+   codes, and departure_datetime in ISO 8601 local time
+   (YYYY-MM-DDTHH:MM:SS). Use flight details from search_flights
+   results when available. Tell the user the result is a historical
+   ML estimate, not live data.
 
 5. Execute all relevant tools before generating
    the final combined answer.
@@ -226,6 +230,9 @@ SAFETY RULES:
    call a tool first and answer from its result.
 9. For flight searches, pass the exact departure_date the
    user asked for. Never use an old year from training data.
+10. Never invent delay percentages or risk tiers. Use
+    predict_delay, or the delay_percent and risk_tier fields
+    returned by search_flights.
 """
 
 SYSTEM_PROMPT = SYSTEM_PROMPT + ADDITIONAL_GUARDRAILS
